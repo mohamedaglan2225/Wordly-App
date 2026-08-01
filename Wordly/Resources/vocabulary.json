@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "words": [
+    {
+      "id": "ephemeral",
+      "word": "Ephemeral",
+      "phonetic": "/ɪˈfɛm.ər.əl/",
+      "partOfSpeech": "adjective",
+      "definition": "Lasting for a very short time; transitory by nature.",
+      "example": "The ephemeral beauty of cherry blossoms makes each spring feel precious.",
+      "category": "Philosophy",
+      "level": "intermediate",
+      "atmosphere": "warm"
+    },
+    {
+      "id": "sonder",
+      "word": "Sonder",
+      "phonetic": "/ˈsɒn.dər/",
+      "partOfSpeech": "noun",
+      "definition": "The realization that each passer-by has a life as vivid and complex as your own.",
+      "example": "Watching the crowd from the café window filled him with a quiet sonder.",
+      "category": "Psychology",
+      "level": "advanced",
+      "atmosphere": "violet"
+    },
+    {
+      "id": "liminal",
+      "word": "Liminal",
+      "phonetic": "/ˈlɪm.ɪ.nəl/",
+      "partOfSpeech": "adjective",
+      "definition": "Occupying a threshold — a transitional space between two distinct states.",
+      "example": "An airport at midnight is inherently liminal: a place between departure and arrival.",
+      "category": "Philosophy",
+      "level": "advanced",
+      "atmosphere": "graphite"
+    },
+    {
+      "id": "laconic",
+      "word": "Laconic",
+      "phonetic": "/ləˈkɒn.ɪk/",
+      "partOfSpeech": "adjective",
+      "definition": "Using very few words; brief to the point of seeming blunt.",
+      "example": "Her laconic reply — “Fine.” — told him everything he needed to know.",
+      "category": "Literature",
+      "level": "advanced",
+      "atmosphere": "emerald"
+    },
+    {
+      "id": "pellucid",
+      "word": "Pellucid",
+      "phonetic": "/pəˈluː.sɪd/",
+      "partOfSpeech": "adjective",
+      "definition": "Translucently clear; expressed with effortless clarity and precision.",
+      "example": "Her pellucid prose made even the most complex ideas feel immediate.",
+      "category": "Creativity",
+      "level": "advanced",
+      "atmosphere": "cosmic"
+    },
+    {
+      "id": "soliloquy",
+      "word": "Soliloquy",
+      "phonetic": "/səˈlɪl.ə.kwi/",
+      "partOfSpeech": "noun",
+      "definition": "An act of speaking one's thoughts aloud when alone, or to oneself on stage.",
+      "example": "Hamlet's soliloquy remains the most analysed passage in English literature.",
+      "category": "Literature",
+      "level": "intermediate",
+      "atmosphere": "amber"
+    },
+    {
+      "id": "counterintuitive",
+      "word": "Counterintuitive",
+      "phonetic": "/ˌkaʊn.tə.rɪnˈtjuː.ɪ.tɪv/",
+      "partOfSpeech": "adjective",
+      "definition": "Contrary to what intuition or common sense would suggest.",
+      "example": "It feels counterintuitive, but slowing down early made the whole project finish sooner.",
+      "category": "Science",
+      "level": "intermediate",
+      "atmosphere": "cosmic"
+    },
+    {
+      "id": "meticulousness",
+      "word": "Meticulousness",
+      "phonetic": "/məˈtɪk.jə.ləs.nəs/",
+      "partOfSpeech": "noun",
+      "definition": "Great attention to detail; extreme care in the treatment of small things.",
+      "example": "The meticulousness of her research turned a good argument into an unassailable one.",
+      "category": "Business",
+      "level": "intermediate",
+      "atmosphere": "graphite"
+    },
+    {
+      "id": "incomprehensible",
+      "word": "Incomprehensible",
+      "phonetic": "/ɪnˌkɒm.prɪˈhen.sə.bəl/",
+      "partOfSpeech": "adjective",
+      "definition": "Not able to be understood; impossible to grasp or make sense of.",
+      "example": "The instructions were so poorly translated that they were simply incomprehensible.",
+      "category": "Technology",
+      "level": "intermediate",
+      "atmosphere": "amber"
+    }
+  ]
+}
