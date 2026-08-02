@@ -49,7 +49,7 @@ struct AssessmentButton: View {
     HStack(spacing: WordlySpacing.xs) {
         AssessmentButton(title: "I knew it", systemImage: "checkmark.circle", tint: WordlyColor.success, isActive: true) {}
         AssessmentButton(title: "Still learning", systemImage: "arrow.triangle.2.circlepath", tint: WordlyColor.warning) {}
-        AssessmentButton(title: "Save for later", systemImage: "bookmark", tint: WordlyColor.accent) {}
+        AssessmentButton(title: "Save for review", systemImage: "bookmark", tint: WordlyColor.accent) {}
     }
     .padding()
     .background(WordlyColor.surface)

@@ -62,6 +62,11 @@ struct WordPageView: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
             .animation(WordlyMotion.resolve(.panelReveal, reduceMotion: reduceMotion), value: isRevealed)
         }
+        // Before the definition is revealed the only way onward is a swipe, and
+        // a scroll gesture is not something VoiceOver or Switch Control users
+        // can reach for. The rotor action gives them the same move without
+        // adding a control to the screen.
+        .accessibilityAction(named: Text("Next word"), onNextWord)
         // The incoming word settles with a restrained spring rather than
         // snapping into place.
         .motionScale(isActive ? 1 : 0.965, reduceMotion: reduceMotion)

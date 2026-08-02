@@ -9,15 +9,13 @@ struct OnboardingFlowView: View {
 
     var body: some View {
         ZStack {
-            AtmosphereBackground(theme: backgroundTheme)
+            AtmosphereBackground(theme: .violet)
 
             if let viewModel {
                 Group {
                     switch viewModel.step {
                     case .welcome:
                         WelcomeView(onGetStarted: viewModel.advance)
-                    case .goals:
-                        LearningGoalsView(viewModel: viewModel)
                     case .level:
                         VocabularyLevelView(viewModel: viewModel)
                     case .interests:
@@ -41,14 +39,6 @@ struct OnboardingFlowView: View {
                 haptics: dependencies.haptics
             )
         }
-    }
-
-    private var backgroundTheme: AtmosphereTheme {
-        guard let viewModel else { return .violet }
-        if viewModel.step == .goals, let goalTheme = viewModel.goalsAtmosphere {
-            return goalTheme
-        }
-        return .violet
     }
 
     /// Forward navigation slides in from the trailing edge; back navigation

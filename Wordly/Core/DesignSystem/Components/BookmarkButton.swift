@@ -33,7 +33,7 @@ struct BookmarkButton: View {
         }
         .buttonStyle(.wordlyPressCompact)
         .animation(WordlyMotion.resolve(.selection, reduceMotion: reduceMotion), value: isSaved)
-        .accessibilityLabel(isSaved ? "Remove from your collection" : "Save to your collection")
+        .accessibilityLabel(isSaved ? "Remove from review" : "Save for review")
         .accessibilityAddTraits(isSaved ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(AccessibilityID.bookmarkButton)
     }

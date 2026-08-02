@@ -2,10 +2,10 @@ import SwiftUI
 
 /// Semantic color tokens for the Wordly design system.
 ///
-/// Values come from the Figma design tokens. Three text tokens are deliberately
-/// lightened relative to the Figma source so that supporting copy, phonetics and
-/// progress labels clear WCAG AA (4.5:1) against the near-black background —
-/// the Figma values measured around 3:1. The dark, premium identity is preserved.
+/// Values come from the Figma design tokens. Three text tokens are lightened
+/// relative to the source so supporting copy, phonetics and progress labels
+/// clear WCAG AA (4.5:1) against the near-black background; the source values
+/// measured around 3:1.
 enum WordlyColor {
 
     // MARK: Surfaces

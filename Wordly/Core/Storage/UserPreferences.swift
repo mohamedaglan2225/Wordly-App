@@ -7,122 +7,107 @@ import Observation
 /// `@AppStorage` covers. It is modelled as one observable object rather than
 /// scattered `@AppStorage` properties so that there is a single source of
 /// truth, and so tests and UI tests can inject an isolated defaults suite.
+///
+/// Each preference is separately observed, hydrated from `UserDefaults` at init
+/// and written back in `didSet`, so a per-swipe write (the last-viewed word)
+/// does not invalidate readers of unrelated keys.
 @Observable
 final class UserPreferences {
 
     private enum Key {
         static let hasCompletedOnboarding = "onboarding.completed"
-        static let selectedGoals = "onboarding.goals"
         static let selectedLevel = "onboarding.level"
         static let selectedInterests = "onboarding.interests"
+        static let onboardingStep = "onboarding.step"
         static let lastViewedWordID = "vocabulary.lastViewedWordID"
         static let hasCompletedSwipeTutorial = "vocabulary.swipeTutorialCompleted"
 
         static let all = [
-            hasCompletedOnboarding, selectedGoals, selectedLevel,
-            selectedInterests, lastViewedWordID, hasCompletedSwipeTutorial,
+            hasCompletedOnboarding, selectedLevel, selectedInterests,
+            onboardingStep, lastViewedWordID, hasCompletedSwipeTutorial,
         ]
+
+        /// Keys nothing reads any more. Cleared on reset so a stale value
+        /// cannot linger in a user's defaults.
+        static let legacy = ["onboarding.goals"]
     }
 
     @ObservationIgnored private let defaults: UserDefaults
 
-    /// The values themselves live in `UserDefaults`, so this counter is what
-    /// Observation actually tracks: every getter reads it to register a
-    /// dependency and every setter bumps it to publish a change.
-    private var revision: Int = 0
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
-
     // MARK: Onboarding
 
     var hasCompletedOnboarding: Bool {
-        get { tracked { defaults.bool(forKey: Key.hasCompletedOnboarding) } }
-        set { publish { defaults.set(newValue, forKey: Key.hasCompletedOnboarding) } }
-    }
-
-    var selectedGoals: Set<LearningGoal> {
-        get {
-            tracked {
-                let raw = defaults.stringArray(forKey: Key.selectedGoals) ?? []
-                return Set(raw.compactMap(LearningGoal.init(rawValue:)))
-            }
-        }
-        set {
-            publish { defaults.set(newValue.map(\.rawValue).sorted(), forKey: Key.selectedGoals) }
-        }
+        didSet { defaults.set(hasCompletedOnboarding, forKey: Key.hasCompletedOnboarding) }
     }
 
     var selectedLevel: VocabularyLevel? {
-        get {
-            tracked { defaults.string(forKey: Key.selectedLevel).flatMap(VocabularyLevel.init(rawValue:)) }
-        }
-        set {
-            publish {
-                if let newValue {
-                    defaults.set(newValue.rawValue, forKey: Key.selectedLevel)
-                } else {
-                    defaults.removeObject(forKey: Key.selectedLevel)
-                }
-            }
-        }
+        didSet { write(selectedLevel?.rawValue, forKey: Key.selectedLevel) }
     }
 
     var selectedInterests: Set<Interest> {
-        get {
-            tracked {
-                let raw = defaults.stringArray(forKey: Key.selectedInterests) ?? []
-                return Set(raw.compactMap(Interest.init(rawValue:)))
-            }
-        }
-        set {
-            publish { defaults.set(newValue.map(\.rawValue).sorted(), forKey: Key.selectedInterests) }
-        }
+        didSet { defaults.set(selectedInterests.map(\.rawValue).sorted(), forKey: Key.selectedInterests) }
+    }
+
+    /// Where the user had reached in onboarding, so force-quitting mid-flow
+    /// resumes on the same screen.
+    ///
+    /// Stored as the step's string raw value, not an index: adding or removing
+    /// a step cannot repoint an old value at a different screen. Anything
+    /// unrecognised decodes to `nil` and falls back to Welcome.
+    var onboardingStep: OnboardingStep? {
+        didSet { write(onboardingStep?.rawValue, forKey: Key.onboardingStep) }
     }
 
     // MARK: Vocabulary session
 
     /// The word the user was last looking at, restored on relaunch.
     var lastViewedWordID: String? {
-        get { tracked { defaults.string(forKey: Key.lastViewedWordID) } }
-        set {
-            publish {
-                if let newValue {
-                    defaults.set(newValue, forKey: Key.lastViewedWordID)
-                } else {
-                    defaults.removeObject(forKey: Key.lastViewedWordID)
-                }
-            }
-        }
+        didSet { write(lastViewedWordID, forKey: Key.lastViewedWordID) }
     }
 
     /// Whether the first-use swipe hint has been dismissed for good.
     var hasCompletedSwipeTutorial: Bool {
-        get { tracked { defaults.bool(forKey: Key.hasCompletedSwipeTutorial) } }
-        set { publish { defaults.set(newValue, forKey: Key.hasCompletedSwipeTutorial) } }
+        didSet { defaults.set(hasCompletedSwipeTutorial, forKey: Key.hasCompletedSwipeTutorial) }
     }
 
     // MARK: Lifecycle
 
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+
+        hasCompletedOnboarding = defaults.bool(forKey: Key.hasCompletedOnboarding)
+        selectedLevel = defaults.string(forKey: Key.selectedLevel).flatMap(VocabularyLevel.init(rawValue:))
+        selectedInterests = Set((defaults.stringArray(forKey: Key.selectedInterests) ?? []).compactMap(Interest.init(rawValue:)))
+        onboardingStep = defaults.string(forKey: Key.onboardingStep).flatMap(OnboardingStep.init(rawValue:))
+        lastViewedWordID = defaults.string(forKey: Key.lastViewedWordID)
+        hasCompletedSwipeTutorial = defaults.bool(forKey: Key.hasCompletedSwipeTutorial)
+    }
+
     /// Clears every stored preference. Used by the UI test launch argument.
     func reset() {
-        publish {
-            for key in Key.all {
-                defaults.removeObject(forKey: key)
-            }
+        // Assign first so observers see the cleared values, then remove the keys
+        // outright so nothing is left behind on disk.
+        hasCompletedOnboarding = false
+        selectedLevel = nil
+        selectedInterests = []
+        onboardingStep = nil
+        lastViewedWordID = nil
+        hasCompletedSwipeTutorial = false
+
+        for key in Key.all + Key.legacy {
+            defaults.removeObject(forKey: key)
         }
     }
 
-    // MARK: Observation plumbing
+    // MARK: Private
 
-    private func tracked<T>(_ read: () -> T) -> T {
-        _ = revision
-        return read()
-    }
-
-    private func publish(_ write: () -> Void) {
-        write()
-        revision &+= 1
+    /// Writes an optional, removing the key entirely when the value is `nil` so
+    /// absence and "stored nil" never diverge.
+    private func write(_ value: String?, forKey key: String) {
+        if let value {
+            defaults.set(value, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
     }
 }

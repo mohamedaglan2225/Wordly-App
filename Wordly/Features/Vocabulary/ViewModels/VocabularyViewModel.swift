@@ -15,6 +15,9 @@ final class VocabularyViewModel {
         case failed
     }
 
+    /// Shown when a write did not reach the store.
+    static let saveFailureMessage = "Couldn't save — your progress is unchanged."
+
     private(set) var state: LoadState = .loading
     private(set) var words: [VocabularyWord] = []
 
@@ -27,11 +30,12 @@ final class VocabularyViewModel {
     let toast = ToastPresenter()
 
     @ObservationIgnored private let repository: VocabularyRepository
-    @ObservationIgnored private let progressStore: LearningProgressStore
+    @ObservationIgnored private let progressStore: any LearningProgressStoring
     @ObservationIgnored private let preferences: UserPreferences
     @ObservationIgnored private let haptics: HapticsClient
     @ObservationIgnored private let speaker: PronunciationSpeaker
-    @ObservationIgnored private let logger = Logger(subsystem: "com.wordly.app", category: "VocabularyFeed")
+    @ObservationIgnored private let ranker: FeedRanker
+    @ObservationIgnored private let logger = Logger(subsystem: WordlyLog.subsystem, category: "VocabularyFeed")
 
     /// The word the feed was programmatically restored to on launch.
     ///
@@ -42,16 +46,18 @@ final class VocabularyViewModel {
 
     init(
         repository: VocabularyRepository,
-        progressStore: LearningProgressStore,
+        progressStore: any LearningProgressStoring,
         preferences: UserPreferences,
         haptics: HapticsClient,
-        speaker: PronunciationSpeaker
+        speaker: PronunciationSpeaker,
+        ranker: FeedRanker = FeedRanker()
     ) {
         self.repository = repository
         self.progressStore = progressStore
         self.preferences = preferences
         self.haptics = haptics
         self.speaker = speaker
+        self.ranker = ranker
     }
 
     // MARK: Derived state
@@ -72,7 +78,7 @@ final class VocabularyViewModel {
         currentWord?.atmosphere ?? .fallback
     }
 
-    /// "Today · 2 of 6" — always says what the numbers mean.
+    /// "Today · 2 of 32" — always says what the numbers mean.
     var progressText: String {
         guard !words.isEmpty else { return "Today" }
         return "Today · \(currentIndex + 1) of \(words.count)"
@@ -112,13 +118,24 @@ final class VocabularyViewModel {
 
     // MARK: Loading
 
+    /// Loads the set and fixes its order for this session.
+    ///
+    /// Ranks once per load. Assessments affect the next load, so the visible
+    /// page does not move.
     func load() async {
         state = .loading
         do {
             let loaded = try await repository.loadWords()
-            words = loaded
-            state = loaded.isEmpty ? .empty : .loaded
-            if !loaded.isEmpty {
+            words = ranker.rank(
+                loaded,
+                personalization: FeedRanker.Personalization(
+                    level: preferences.selectedLevel,
+                    interests: preferences.selectedInterests
+                ),
+                review: progressStore.reviewSnapshot()
+            )
+            state = words.isEmpty ? .empty : .loaded
+            if !words.isEmpty {
                 restoreLastViewedWord()
             }
         } catch {
@@ -130,6 +147,7 @@ final class VocabularyViewModel {
     }
 
     func retry() async {
+        haptics(.navigation)
         await load()
     }
 
@@ -182,27 +200,39 @@ final class VocabularyViewModel {
         haptics(.reveal)
     }
 
+    /// Toggles the bookmark, confirming only what actually reached the store.
     func toggleSaved(_ wordID: String) {
-        let isNowSaved = progressStore.toggleSaved(for: wordID)
-        if isNowSaved {
-            haptics(.saveConfirmed)
-            toast.show("Saved to your collection")
-        } else {
-            haptics(.saveRemoved)
-            toast.show("Removed from your collection")
+        do {
+            let isNowSaved = try progressStore.toggleSaved(for: wordID)
+            if isNowSaved {
+                haptics(.saveConfirmed)
+                toast.show("Saved for review")
+            } else {
+                haptics(.saveRemoved)
+                toast.show("Removed from review")
+            }
+        } catch {
+            reportSaveFailure(error)
         }
     }
 
     func recordAssessment(_ status: LearningStatus, for wordID: String) {
-        progressStore.setStatus(status, for: wordID)
+        do {
+            try progressStore.setStatus(status, for: wordID)
+        } catch {
+            return reportSaveFailure(error)
+        }
 
         switch status {
         case .knewIt:
             haptics(.assessment)
         case .savedForLater:
             haptics(.saveConfirmed)
-            toast.show("Saved to your collection")
-        case .stillLearning, .unknown:
+            toast.show("Saved for review")
+        case .stillLearning:
+            haptics(.selection)
+            toast.show("We'll bring this one back")
+        case .unknown:
             haptics(.selection)
         }
     }
@@ -213,5 +243,15 @@ final class VocabularyViewModel {
 
     func stopSpeaking() {
         speaker.stop()
+    }
+
+    // MARK: Private
+
+    /// A failed write never gets success feedback: the visible state already
+    /// matches what is stored, and the toast says so.
+    private func reportSaveFailure(_ error: Error) {
+        logger.error("Progress write failed: \(error.localizedDescription, privacy: .public)")
+        haptics(.failure)
+        toast.show(Self.saveFailureMessage, isError: true)
     }
 }

@@ -1,12 +1,16 @@
 # Wordly
 
-A native iOS vocabulary-learning MVP built in SwiftUI. Wordly gives you a small
-daily set of words in a full-screen, vertically swipeable feed, and asks you to
-recall each meaning before it shows you the answer.
+A native iOS vocabulary MVP built in SwiftUI. Wordly shows one word at a time in
+a full-screen, vertically swipeable feed, and asks you to recall each meaning
+before it shows the answer. Words you mark as still learning come back in a
+later session.
 
-- **Platform:** iOS 17.0+
-- **UI:** SwiftUI (no UIKit view controllers, no WebView)
-- **Language:** Swift 5
+- **Platform:** iPhone only — iPad is not supported
+- **Orientation:** portrait only
+- **Minimum OS:** iOS 17.0+
+- **Appearance:** dark-first — the app ships dark-only (see [Known limitations](#known-limitations))
+- **UI:** SwiftUI — no UIKit view controllers, no WebView
+- **Language:** Swift 5 language mode (builds with the Swift 6.3 compiler)
 - **Dependencies:** none — Apple frameworks only
 - **Network:** none — the app is fully offline
 
@@ -14,277 +18,371 @@ recall each meaning before it shows you the answer.
 
 ## Screenshots
 
-| Welcome | Learning goals | Completion |
-| --- | --- | --- |
-| _add `docs/screenshots/welcome.png`_ | _add `docs/screenshots/goals.png`_ | _add `docs/screenshots/completion.png`_ |
+Captured from the app running on an iPhone 17 simulator.
 
-| Word feed | Tap to Reveal | Long word |
+| Welcome | Level | Interests |
 | --- | --- | --- |
-| _add `docs/screenshots/feed.png`_ | _add `docs/screenshots/revealed.png`_ | _add `docs/screenshots/long-word.png`_ |
+| ![Welcome screen](docs/screenshots/01-welcome.png) | ![Vocabulary level step](docs/screenshots/02-level.png) | ![Interests step](docs/screenshots/03-interests.png) |
+
+| Completion | Word feed | Recall panel |
+| --- | --- | --- |
+| ![Onboarding completion](docs/screenshots/04-completion.png) | ![Word feed before reveal](docs/screenshots/05-feed.png) | ![Definition panel after reveal](docs/screenshots/06-recall-panel.png) |
 
 ---
 
-## Implemented features
+## Run it
 
-**Onboarding**
-- Welcome screen with the Wordly wordmark, headline and a single call to action, with a staggered entrance animation.
-- Learning goals — multi-select, at least one required. Whole card is tappable; selection is shown by a filled indicator, a checkmark glyph *and* a border change.
-- Vocabulary level — single-select with radio semantics and a VoiceOver-readable group value.
-- Interests — 10 optional topic chips. With a selection, a primary `Continue · N selected`; with none, a low-emphasis `Continue without interests` text action.
-- Completion — animated success ring, pop-in checkmark, four one-shot sparkles, and a summary of the chosen level and topic count. The whole sequence lands in ~0.85 s.
-- Selections are written straight through to storage, so stepping backwards never loses them, and onboarding is never shown twice.
+```bash
+open Wordly.xcodeproj      # then ⌘R on the Wordly scheme
+```
 
-**Vocabulary experience**
-- Full-screen vertical paging over a daily set, built on `ScrollView` + `scrollTargetBehavior(.paging)` + `scrollPosition(id:)`.
-- The atmosphere behind the words cross-fades between themes as you page.
-- The active page settles with a restrained spring; a light haptic fires once per settled page, never during the drag.
-- First-use-only "Swipe up for the next word" hint, retired permanently after the first completed swipe.
-- Header shows the brand, an explicit `Today · 2 of 9` progress label, a themed progress bar, and the bookmark toggle.
-- Last viewed word is restored on relaunch; a stale id falls back to the first word.
+Or from the command line, using a generic destination:
 
-**Tap to Reveal**
-- Before: part of speech, hero word, phonetic, "Do you know this word?" and a reveal button.
-- After: an integrated bottom panel with the definition first, the example a beat later, then the actions — fade plus a small rise, ~250–400 ms in total, with a gentle haptic on reveal.
-- Revealed state offers *I knew it*, *Still learning*, *Save for later*, *Listen* and *Next word*.
-- The panel sizes itself to its content up to a cap and scrolls beyond it, so long definitions, small screens, landscape and accessibility text sizes all stay reachable.
+```bash
+xcodebuild build -project Wordly.xcodeproj -scheme Wordly \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+```
 
-**Supporting behaviour**
-- Bookmarking with a bounce, an icon fill transition, a success haptic on save and lighter feedback on removal.
-- A single "Saved to your collection" toast that replaces rather than stacks, sits below the header (never over the reveal affordances), passes touches through, and clears itself after ~1.8 s.
-- On-device pronunciation via `AVSpeechSynthesizer`, with an animated waveform while speaking.
+No configuration, API keys, signing team or network access are required for the
+simulator. For a device build, set your own `DEVELOPMENT_TEAM`.
+
+### Run the tests
+
+Tests need a concrete destination. Pick a simulator from your own machine:
+
+```bash
+xcrun simctl list devices available | grep iPhone   # copy a UDID
+
+# Unit tests; use -only-testing:WordlyUITests for the UI suite
+xcodebuild test -project Wordly.xcodeproj -scheme Wordly \
+  -destination "platform=iOS Simulator,id=<YOUR_UDID>" \
+  -only-testing:WordlyTests CODE_SIGNING_ALLOWED=NO
+```
+
+`name=iPhone 17` also works, but only if exactly one simulator has that name;
+with several runtimes installed it is ambiguous. The accessibility suite is
+worth a second run on a small iPhone.
+
+---
+
+## Features
+
+### Onboarding — four screens
+
+1. **Welcome** — wordmark, headline, one call to action.
+2. **Vocabulary level** — single-select, required.
+3. **Interests** — ten optional topic chips; skipping is a low-emphasis action.
+4. **Completion** — animated ring and a summary of what the answers will do.
+
+Answers and the current step are written straight through to storage, so
+stepping backwards keeps selections and force-quitting mid-flow resumes on the
+same screen. Learning Goals was removed because Interests already covers the
+category axis directly.
+
+### Personalization
+
+Level and interests reorder the feed. For words not yet assessed:
+
+| Rank | Word matches |
+| --- | --- |
+| 1 | the chosen level **and** one of the chosen interests |
+| 2 | the chosen level |
+| 3 | one of the chosen interests |
+| 4 | neither |
+
+Ranking reorders but does not filter, so skipping the interests step is safe.
+Each interest maps one-to-one onto a vocabulary category.
+
+### Word swiping
+
+- Full-screen vertical paging on `ScrollView` + `scrollTargetBehavior(.paging)`
+  + `scrollPosition(id:)`, so momentum, VoiceOver scrolling and Full Keyboard
+  Access work without being reimplemented.
+- The atmosphere cross-fades between six themes as you page.
+- The incoming page settles with a spring; one light haptic per settled page.
+- First-use-only swipe hint, retired after the first swipe.
+- Header shows the wordmark, a `Today · 4 of 32` label, a progress bar and the
+  save toggle. Its height is measured at runtime.
+- The last viewed word is restored on relaunch; a stale id falls back to the first.
+
+### Recall Mode
+
+Before reveal the page shows part of speech, the word and its phonetic; the
+definition is not in the view tree until revealed. Tapping **Reveal definition**
+brings in the definition, the example, then the actions — **I knew it**,
+**Still learning**, **Save for review**, **Listen** and **Next word**.
+
+Those answers decide the next session's order:
+
+| Rank | Group |
+| --- | --- |
+| 1 | `stillLearning` |
+| 2 | `savedForLater` |
+| 3 | unassessed, ordered by the onboarding answers |
+| 4 | `knewIt` |
+
+Within the review groups the least recently seen word comes first (ascending
+`updatedAt`). Ranking runs once per feed load, so assessing the current word
+does not reshuffle the page in front of you.
+
+### Supporting behaviour
+
+- Save toggle with a bounce, a symbol-replace transition, and asymmetric haptics.
+- A single toast that replaces rather than stacks, passes touches through, and
+  is announced to VoiceOver.
+- A failed write is not reported as a success — see [Error handling](#error-handling).
+- On-device pronunciation via `AVSpeechSynthesizer`, with an animated waveform.
 - Loading skeleton, empty state and recoverable error state.
 
-**Not built** (explicitly out of scope for this test): premium/paywall, monetisation, notifications, alternate icons, widgets, authentication, any backend, categories page, practice tab, settings tab, bottom navigation, analytics.
+### Not built
 
----
-
-## Technical decisions
-
-**The MVP uses a local JSON dataset to provide a reliable offline-first experience. The data layer is abstracted behind a repository protocol so a remote API can be integrated later without affecting the presentation layer.**
-
-Everything else follows from a few more choices:
-
-- **`async throws` from day one.** `VocabularyRepository.loadWords()` is asynchronous and throwing even though `LocalVocabularyRepository` reads a bundled file. The call sites — and therefore the loading, empty and error states — are already shaped for a network implementation.
-- **Two storage layers, chosen by shape of data.** Onboarding flags and selections are small scalars, so they live in `UserDefaults` behind an observable `UserPreferences`. Per-word learning progress is relational and grows, so it lives in SwiftData.
-- **One observable preferences object instead of scattered `@AppStorage`.** `@AppStorage` is convenient but binds each screen directly to `UserDefaults.standard`, which makes the state untestable and easy to duplicate. `UserPreferences` wraps an *injected* `UserDefaults`, so unit tests use a scratch suite and UI tests can reset it from a launch argument.
-- **No 3D flip on reveal.** The design brief calls for an integrated surface, and a bottom panel is what iOS users already understand. It also keeps the word visible while the definition is read.
-- **Native paging over a custom drag gesture.** Using the system scroll stack means momentum, rubber-banding, VoiceOver scrolling and Full Keyboard Access all work without being reimplemented.
-- **New York and SF Pro instead of Fraunces and Outfit.** The Figma file specifies two web fonts that cannot be legally bundled here. New York carries the editorial serif voice (wordmark, headings, hero word) and SF Pro carries all UI and body text, which also gives Dynamic Type for free.
-- **A slightly darker accent for filled surfaces.** The brand accent `#7C6FFF` renders white text at 3.8:1. Filled controls use `#6B5CF6` (4.7:1) while the brand accent is kept for tints, borders and glows, so the identity is unchanged and button labels clear WCAG AA. This is asserted by a test.
+Out of scope and absent from the codebase: premium/paywall, monetisation,
+notifications, alternate app icons, widgets, authentication, any backend, a
+categories page, a practice tab, a settings tab, bottom navigation, analytics,
+and a saved-words screen.
 
 ---
 
 ## Architecture
 
-MVVM with lightweight, constructor-based dependency injection and the Observation framework.
+Feature-first MVVM with constructor-based dependency injection and the
+Observation framework.
 
 ```
 WordlyApp
-  └── AppDependencies            composition root — built once, passed via .environment
-        ├── UserPreferences      UserDefaults-backed, observable
-        ├── LearningProgressStore SwiftData-backed, observable
+  └── AppDependencies             composition root — built once, passed via .environment
+        ├── UserPreferences       UserDefaults-backed, observable
+        ├── LearningProgressStoring  SwiftData-backed protocol
         ├── VocabularyRepository  protocol
         ├── HapticsClient         closure-based façade
         └── PronunciationSpeaker  AVSpeechSynthesizer wrapper
-  └── RootView                   the app's only routing decision
+  └── RootView                    the app's only routing decision
         ├── OnboardingFlowView → OnboardingViewModel
-        └── VocabularyFeedView → VocabularyViewModel
+        └── VocabularyFeedView → VocabularyViewModel → FeedRanker
 ```
 
-- **No singletons.** `AppDependencies.live()` builds the graph; everything else receives what it needs. Previews and tests build their own graph with an in-memory SwiftData container, a scratch defaults suite and silent haptics.
-- **View models own behaviour, views own layout.** Neither view model imports SwiftUI; both are plain `@Observable` classes and are unit-tested directly.
-- **No vocabulary content in views.** Words are decoded from `vocabulary.json` through the repository.
-- **The design system is a real layer.** Colour, typography, spacing, radius, shadow, motion and atmosphere tokens live in `Core/DesignSystem` and are the only source of visual constants.
-
-### Project structure
+- **No singletons.** `AppDependencies.live()` builds the graph; previews and
+  tests build their own with an in-memory container, a scratch defaults suite
+  and silent haptics.
+- **View models own behaviour, views own layout.** Neither view model imports
+  SwiftUI; both are `@Observable` classes, unit-tested directly.
+- **Ranking sits outside the view model.** `FeedRanker` is a pure value type
+  with no SwiftUI, storage or clock dependencies.
+- **Two storage layers, chosen by shape of data.** Flags and small selections go
+  to `UserDefaults`; per-word progress is relational and grows, so SwiftData.
+- **Storage is behind a protocol** so tests can inject a failing store.
 
 ```
 Wordly/
-  App/                 WordlyApp, RootView, AppDependencies
-  Core/
-    DesignSystem/      WordlyColor, WordlyTypography, WordlyLayout, WordlyMotion,
-                       AtmosphereTheme, AtmosphereBackground, AccessibilityID
-      Components/      PrimaryButton, SecondaryButton, SelectionCard, InterestChip,
-                       ProgressIndicator, BookmarkButton, ToastView, RevealButton,
-                       AssessmentButton, AudioButton, LoadingSkeleton,
-                       StatusStateViews (empty + error), BackButton, WordlyPressStyle
-    Haptics/           HapticsClient
-    Audio/             PronunciationSpeaker
-    Storage/           UserPreferences, WordProgress, LearningProgressStore
-    Extensions/        Color+Hex, CenteredScrollView
-  Features/
-    Onboarding/        Models, ViewModels, Views, Components
-    Vocabulary/        Models, ViewModels, Views, Components, Repositories
-  Resources/           vocabulary.json
-  PreviewContent/      StubVocabularyRepository, sample words, preview graph
-WordlyTests/           6 unit-test suites
-WordlyUITests/         2 UI-test suites + shared helpers
+  App/              WordlyApp, RootView, AppDependencies
+  Core/             DesignSystem (tokens + 15 reusable controls), Haptics,
+                    Audio, Storage, Extensions
+  Features/         Onboarding, Vocabulary (incl. Services/FeedRanker)
+  Resources/        vocabulary.json
+  PreviewContent/   StubVocabularyRepository, sample words, preview graph
+WordlyTests/        7 unit-test suites
+WordlyUITests/      3 UI-test suites + shared helpers
 ```
 
 ---
 
-## Local data strategy
+## Local data
 
-`Wordly/Resources/vocabulary.json` ships in the app bundle and holds nine words,
-including the six from the Figma design (Ephemeral, Sonder, Liminal, Laconic,
-Pellucid, Soliloquy) plus three deliberately long ones — Counterintuitive,
-Meticulousness and Incomprehensible — that exercise the responsive hero
-typography.
+`Wordly/Resources/vocabulary.json` ships in the app bundle and holds **32
+words**, each with `id`, `word`, `phonetic`, `partOfSpeech`, `definition`,
+`example`, `category`, `level` and `atmosphere`. Definitions and examples are
+written for this project. The data layer sits behind an `async throws`
+repository protocol, so a network implementation could replace the local one
+without touching the presentation layer.
 
-Each entry carries `id`, `word`, `phonetic`, `partOfSpeech`, `definition`,
-`example`, `category`, `level` and `atmosphere`.
+Coverage, asserted by `VocabularyDataTests`:
+
+| Category | Beginner | Intermediate | Advanced | Total |
+| --- | --- | --- | --- | --- |
+| Business | 1 | 2 | 1 | 4 |
+| Technology | 1 | 2 | 1 | 4 |
+| Psychology | 1 | 1 | 1 | 3 |
+| Creativity | 1 | 1 | 1 | 3 |
+| Relationships | 1 | 1 | 1 | 3 |
+| Literature | 1 | 1 | 1 | 3 |
+| Science | 1 | 1 | 1 | 3 |
+| Lifestyle | 1 | 1 | 1 | 3 |
+| Philosophy | 1 | 1 | 1 | 3 |
+| Economics | 1 | 1 | 1 | 3 |
+| **Total** | **10** | **12** | **10** | **32** |
+
+### Error handling
 
 Decoding is strict: a missing or malformed field throws
-`VocabularyRepositoryError.decodingFailed` and is logged through `OSLog` — never
-silently ignored. The one deliberate exception is an unrecognised `atmosphere`
-value, which falls back to the default theme rather than dropping an otherwise
-valid word; that behaviour is covered by a test.
+`VocabularyRepositoryError.decodingFailed` and is logged through OSLog. The one
+exception is an unrecognised `atmosphere`, which falls back to the default theme
+rather than dropping an otherwise valid word.
 
-`StubVocabularyRepository` (in `PreviewContent`) lets previews, unit tests and
-UI tests script success, empty and failure results, with an optional delay to
-hold the loading skeleton on screen.
+`LearningProgressStore` throws on write failure, and `VocabularyViewModel` plays
+the success haptic and toast only after the write is confirmed; on failure the
+user gets an error haptic, an error toast, and a bookmark that still matches
+what is stored. If the on-disk SwiftData store cannot be opened at all, the app
+logs it and continues in memory rather than crashing.
 
 ---
 
-## Persistence strategy
+## Persistence
 
-| State | Store | Why |
-| --- | --- | --- |
-| Onboarding completed | `UserDefaults` via `UserPreferences` | single boolean flag |
-| Selected goals / level / interests | `UserDefaults` via `UserPreferences` | small enum sets |
-| Last viewed word | `UserDefaults` via `UserPreferences` | one identifier |
-| Swipe tutorial completed | `UserDefaults` via `UserPreferences` | single boolean flag |
-| Bookmarked words | SwiftData `WordProgress` | per-word, grows over time |
-| Learning status (`unknown` / `knewIt` / `stillLearning` / `savedForLater`) | SwiftData `WordProgress` | per-word, grows over time |
+| State | Store |
+| --- | --- |
+| Onboarding completed | `UserDefaults` |
+| Selected level / interests | `UserDefaults` |
+| Current onboarding step | `UserDefaults` |
+| Last viewed word | `UserDefaults` |
+| Swipe tutorial completed | `UserDefaults` |
+| Saved words + learning status + last-updated | SwiftData `WordProgress` |
 
-Duplicate progress records are prevented two ways: `wordID` is declared
-`@Attribute(.unique)`, and `LearningProgressStore` fetches an existing record
-before inserting. A test hammers the store with repeated writes and asserts
-exactly one record survives.
+The onboarding step is stored as a string raw value, not an index, so adding or
+removing a step cannot repoint an old value at a different screen; anything
+unrecognised falls back to Welcome. The retired `onboarding.goals` key is
+cleared on reset.
 
-If the on-disk SwiftData store cannot be opened, the app logs the failure and
-continues with an in-memory store rather than crashing.
+Duplicate progress records are prevented two ways: `wordID` is
+`@Attribute(.unique)`, and the store fetches an existing record before
+inserting. `UserPreferences` observes each preference separately, so the
+per-swipe last-viewed-word write does not invalidate readers of unrelated keys.
+Both behaviours are covered by tests.
 
 ---
 
 ## Accessibility
 
-- **Dynamic Type everywhere**, including the serif display face — `Font.system(design: .serif)` does not scale on its own, so display sizes are driven by `@ScaledMetric`. The feed header's reserved height scales with it.
-- **Everything scrolls.** Onboarding headings scroll with their options, the hero layouts centre while they fit and scroll when they don't, and the reveal panel scrolls internally. Nothing becomes unreachable at accessibility text sizes.
-- **Nothing truncates.** Buttons wrap to multiple lines rather than clipping; the daily-progress label wraps; the decorative wordmark is capped so it can't crowd out the label beside it.
-- **Selection is never colour-only** — indicators change shape and gain a glyph, chips gain a leading checkmark, and the active step dot changes width.
+- **Dynamic Type everywhere**, including the serif display face —
+  `Font.system(design: .serif)` does not scale on its own, so display sizes use
+  `@ScaledMetric`.
+- **The feed header's height is measured, not assumed**, so it cannot overlap
+  the word at large text sizes. Asserted by a UI test at AccessibilityXXXL.
+- **Everything scrolls**, including the onboarding footer at accessibility sizes
+  and the reveal panel internally.
+- **Nothing truncates.** Buttons and labels wrap rather than clip.
+- **Selection is never colour-only** — indicators change shape and gain a glyph,
+  chips gain a checkmark, assessments carry distinct SF Symbols, and the active
+  step dot changes width.
 - **Touch targets** are at least 44×44 pt.
-- **VoiceOver**: meaningful labels and hints on every control, `.isSelected` traits on toggles and assessments, combined elements for the word block and the example, a header trait on screen titles, a group value for the level radio set and the assessment row, and a `role: status` toast.
-- **Contrast raised over the Figma values** for supporting text: `textSecondary` went from `#9896B4` to `#B4B2CC` (9.4:1) and `textMuted` from `#5C5A74` to `#8B88A6` (5.7:1) — both were below AA on the near-black background. `DesignSystemTests` asserts every text colour, the disabled label, the primary-button label and all six atmosphere tints clear 4.5:1.
-- **Reduce Motion** removes translations, springs, scaling and the sparkles, leaving short opacity transitions; all functionality is preserved.
-- **Reduce Transparency** flattens the atmosphere glow so text sits on a more uniform field.
+- **VoiceOver**: labels and hints on every control, `.isSelected` traits on
+  toggles and assessments, combined elements for the word block and example,
+  header traits on titles, and a group value for the level radio set.
+- **Toasts are announced** via `AccessibilityNotification.Announcement`, since
+  the toast cannot be focused — including when a save fails.
+- **A "Next word" accessibility action** on every page, so advancing before
+  revealing does not require a scroll gesture.
+- **Contrast is measured.** `DesignSystemTests` computes WCAG 2.1 relative
+  luminance and requires ≥4.5:1 for every text colour, the disabled and
+  primary-button labels, and all six atmosphere tints.
+- **Reduce Motion** removes translations, springs, scaling, staggers and
+  sparkles; unit tests assert every token collapses and every delay goes to zero.
+- **Reduce Transparency** flattens the atmosphere glow.
 
 ---
 
-## Animation and haptics
+## Haptics and animations
 
-Motion tokens live in `WordlyMotion` and every animated view resolves them
-through `WordlyMotion.resolve(_:reduceMotion:)`, which swaps in a short
-`easeOut` when Reduce Motion is on. One switch, applied consistently.
+Motion tokens live in `WordlyMotion`, and every animated view resolves them
+through `WordlyMotion.resolve(_:reduceMotion:)`.
 
 | Moment | Motion | Haptic |
 | --- | --- | --- |
-| Card / chip selection | 0.18 s colour + border, immediate 0.97 press scale | soft impact |
-| Screen transition | ~0.35 s directional slide + fade | — |
-| Completion | ring sweep → checkmark pop → sparkles, ~0.85 s total | success notification |
-| Reveal | panel rises; definition → example → actions, ~250–400 ms | soft impact at 0.7 intensity |
+| Card / chip selection | 0.18 s colour + border, 0.97 press scale | soft impact |
+| Screen transition | 0.30 s directional slide + fade | light impact @ 0.55 |
+| Completion | ring sweep → checkmark pop → sparkles, ~0.85 s | success notification |
+| Reveal | panel rises; definition → example → actions | soft impact @ 0.7 |
 | Page settled | spring scale/opacity on the incoming page | light impact, once per page |
-| Bookmark save / remove | 1.22 bounce + symbol replace | success notification / light impact |
+| Save / remove | 1.22 bounce + symbol replace | success notification / light @ 0.6 |
+| Failed write | error toast | error notification |
 | Speaking | three-bar waveform pulse | — |
 
-Haptics go through `HapticsClient`, a small struct of closures with `.live` and
-`.noop` implementations. That keeps the vocabulary of feedback deliberately
-closed, lets UI tests silence it via a launch argument, and lets the feed warm
-the Taptic Engine for the reveal as soon as a page settles.
+`HapticsClient` is a struct of closures with `.live` and `.noop`
+implementations, owned by the view models so a control and its action cannot
+both fire. The feed warms the Taptic Engine for the reveal as a page settles.
+Simulator tests cannot verify how any of this feels; that needs a device.
 
 ---
 
-## Build and run
+## Tests
 
-```bash
-# open in Xcode
-open Wordly.xcodeproj
+**110 unit tests** across 7 suites:
 
-# or build from the command line
-xcodebuild build \
-  -project Wordly.xcodeproj \
-  -scheme Wordly \
-  -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
-  CODE_SIGNING_ALLOWED=NO
-```
+| Suite | Covers |
+| --- | --- |
+| `FeedRankerTests` | ordering policy: personalization bands, review resurfacing, recency, stability, no filtering |
+| `VocabularyViewModelTests` | load states, paging, index safety, ordering at load and its stability within a session, reveal, saves, assessments, write failures |
+| `OnboardingTests` | selection rules, navigation, answer and step persistence, fallback, reset, observation scope |
+| `VocabularyDataTests` | decoding, field completeness, level and interest coverage, non-empty feed, repository failures |
+| `LearningProgressStoreTests` | bookmarks, status, review snapshots, recency, duplicate prevention, reset |
+| `PronunciationSpeakerTests` | speech state machine and audio-session lifecycle |
+| `DesignSystemTests` | WCAG contrast, responsive hero sizing, Reduce Motion resolution |
 
-Then run the `Wordly` scheme on any iOS 17+ simulator or device. No
-configuration, API keys or network access are required.
+**29 UI tests** across 3 suites: onboarding (including resuming mid-flow after a
+force-quit), the vocabulary feed (reveal, save, toast placement, persistence
+across termination, swipe paging, error and empty states), and an accessibility
+suite at `AccessibilityXXXL`.
 
-## Run the tests
-
-```bash
-# unit tests + UI tests
-xcodebuild test \
-  -project Wordly.xcodeproj \
-  -scheme Wordly \
-  -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
-  CODE_SIGNING_ALLOWED=NO
-
-# unit tests only
-xcodebuild test ... -only-testing:WordlyTests
-
-# UI tests only
-xcodebuild test ... -only-testing:WordlyUITests
-```
-
-**54 unit tests** cover JSON decoding, repository success and both failure
-modes, the atmosphere fallback, onboarding selection and navigation rules,
-selection persistence across relaunch, feed load states, page progression and
-index safety, last-viewed-word restoration, swipe-tutorial retirement, reveal
-state, bookmark and assessment writes, duplicate-record prevention, the
-pronunciation state machine, and WCAG contrast ratios.
-
-**18 UI tests** cover launching into onboarding on a fresh install, the
-disabled-until-selected rules, the secondary interests action, selections
-surviving back navigation, completing onboarding, onboarding not reappearing
-after relaunch, revealing a definition, saving a word, the toast not covering or
-blocking the reveal affordances, bookmark persistence across termination,
-assessment selection, `Next word`, vertical swipe paging plus hint retirement,
-last-viewed-word restoration, rapid pronunciation taps, and the empty and error
-states.
-
-UI tests drive the app through the identifiers in `AccessibilityID` and reset
-state through the launch arguments in `LaunchArgument`, so copy changes don't
-break them.
+Passing tests are not a claim that the app is bug-free — see below.
 
 ---
 
 ## Known limitations
 
-- **The daily set is the whole dataset.** All nine bundled words are shown; there is no scheduling, spaced repetition or per-day rotation. The chosen level and interests are captured and summarised but do not yet filter the set — that needs a larger corpus than an offline MVP should bundle.
-- **Bookmarks are stored but not browsable.** A saved-words collection screen would be the natural next feature; it was outside the stated scope.
-- **Landscape is supported, not optimised.** The layout adapts and everything stays reachable, but the design is portrait-first and landscape simply compresses the word zone and scrolls the panel.
-- **Pronunciation quality is the system voice.** `AVSpeechSynthesizer` reads the spelling, not the IPA, so a few words are approximations. A bundled audio corpus or an IPA-aware engine would fix this.
-- **No localisation.** Strings are inline English. They would move to a string catalogue before shipping.
-- **iPad runs the iPhone layout.** The app builds and runs universal, but no iPad-specific layout work was done.
+- **Dark-only.** `UIUserInterfaceStyle` is `Dark` and colours are fixed hex
+  tokens, not adaptive asset colours. A Light Mode user cannot opt out.
+- **iPhone portrait only.** Landscape was never designed for, so it is not
+  advertised rather than shipped untested.
+- **Not every visual constant is a token.** The design system covers everything
+  that repeats, but some one-off values (illustration sizes, glow offsets,
+  sparkle positions) are local literals.
+- **The daily set is the whole dataset.** All 32 words are shown; there is no
+  per-day scheduling or true spaced repetition, just review-first ordering.
+- **Saved words are not browsable.** Saving feeds the review order, not a list.
+- **Pronunciation is the system voice**, which reads spelling rather than IPA,
+  so some words are approximations.
+- **No localisation.** Strings are inline English.
+- **Audio-session release is verified in code, not by ear.** Tests assert the
+  session is not held after speech stops; confirming other apps' audio resumes
+  needs a device with music playing.
+
+### Still requires manual verification
+
+- How the haptics feel and whether their weighting reads as intentional.
+- Reduce Motion with the system setting enabled.
+- VoiceOver's spoken output end to end.
+- Background audio resuming after Listen (needs a device playing music).
+- Sustained rapid swiping on a physical device.
+- The app icon on a real Home Screen.
 
 ---
 
-## Figma design attribution
+## Design attribution
 
 Design source of truth — Figma Make file:
 <https://www.figma.com/make/X9v4oJ0FGuFH7tD6B1E1ot/Implement-User-Request>
 
-The design system was read from that file (colour tokens, type scale, spacing,
-radii, atmosphere tints, motion timings and the haptic table) and rebuilt as
+The design system was read from that file — colour tokens, type scale, spacing,
+radii, atmosphere tints, motion timings and the haptic table — and rebuilt as
 native SwiftUI. No generated web code was shipped, and no external fonts or
-image assets were downloaded — the wordmark, completion ring, sparkles,
-waveform and atmosphere gradients are all native SwiftUI shapes.
+image assets were downloaded.
+
+**Typography.** The app uses the system faces, **New York** for editorial
+display type and **SF Pro** for UI and body copy, chosen to avoid an external
+font dependency and to bring Dynamic Type support with them.
+
+Every visual — wordmark, completion ring, sparkles, waveform, atmosphere
+gradients — is a native SwiftUI shape. The app icon is an original mark using
+the same "W in a ring" monogram the welcome screen draws.
 
 ---
 
-## Task 2 — Product critique
+## Task 2 — product critique
 
-- **A current UX problem.** The original product's onboarding can delay users from experiencing the core word-swiping value. A shorter onboarding that defers optional customization reduces friction and gets users to meaningful content faster.
-- **A missing feature.** A Tap to Reveal learning mode encourages users to recall a meaning before viewing it, turning passive browsing into active learning and improving engagement.
+Observations about the original Vocabulary app.
+
+- **Current UX issue.** The onboarding delays access to the core word-swiping
+  experience with non-essential setup and monetization-related steps. Deferring
+  these steps would reduce friction and improve time-to-value.
+- **Missing feature.** The main feed would benefit from inline active recall,
+  allowing users to reveal the definition, mark a word as known or needing
+  review, and automatically resurface difficult words in future sessions.

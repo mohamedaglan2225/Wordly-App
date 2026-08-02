@@ -10,14 +10,14 @@ import OSLog
 @Observable
 final class AppDependencies {
     let preferences: UserPreferences
-    let progressStore: LearningProgressStore
+    let progressStore: any LearningProgressStoring
     let repository: VocabularyRepository
     let haptics: HapticsClient
     let speaker: PronunciationSpeaker
 
     init(
         preferences: UserPreferences,
-        progressStore: LearningProgressStore,
+        progressStore: any LearningProgressStoring,
         repository: VocabularyRepository,
         haptics: HapticsClient,
         speaker: PronunciationSpeaker = PronunciationSpeaker()
@@ -32,7 +32,7 @@ final class AppDependencies {
 
 extension AppDependencies {
 
-    private static let logger = Logger(subsystem: "com.wordly.app", category: "AppDependencies")
+    private static let logger = Logger(subsystem: WordlyLog.subsystem, category: "AppDependencies")
 
     /// Builds the real dependency graph, honouring any UI-testing launch
     /// arguments so tests can start from a known state.

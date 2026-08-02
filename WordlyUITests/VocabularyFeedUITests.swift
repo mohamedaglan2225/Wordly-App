@@ -81,10 +81,7 @@ final class VocabularyFeedUITests: XCTestCase {
         app.buttons["vocabulary.bookmark"].tapWhenReady()
         XCTAssertTrue(app.buttons["vocabulary.bookmark"].isSelected)
 
-        app.terminate()
-        let relaunched = XCUIApplication()
-        relaunched.launchArguments += ["-WordlyUITesting"]
-        relaunched.launch()
+        let relaunched = app.relaunchPreservingState()
 
         let bookmark = relaunched.buttons["vocabulary.bookmark"]
         XCTAssertTrue(bookmark.waitForExistence(timeout: 10))
@@ -140,10 +137,7 @@ final class VocabularyFeedUITests: XCTestCase {
         let expectation = XCTNSPredicateExpectation(predicate: advanced, object: progress)
         XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 8), .completed)
 
-        app.terminate()
-        let relaunched = XCUIApplication()
-        relaunched.launchArguments += ["-WordlyUITesting"]
-        relaunched.launch()
+        let relaunched = app.relaunchPreservingState()
 
         let restored = relaunched.staticTexts["vocabulary.progressLabel"]
         XCTAssertTrue(restored.waitForExistence(timeout: 10))

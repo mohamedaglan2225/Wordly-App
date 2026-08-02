@@ -70,6 +70,45 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertTrue(AtmosphereTheme.allCases.contains(AtmosphereTheme.fallback))
     }
 
+    // MARK: Reduce Motion
+    //
+    // These cover the resolution rule every animated view routes through.
+    // Whether the *rendered* result feels right with Reduce Motion switched on
+    // still needs a device or simulator with the setting enabled — a UI test
+    // cannot toggle it.
+
+    func testReduceMotionCollapsesEveryMotionTokenToTheSameShortCurve() {
+        let reduced = Animation.easeOut(duration: WordlyMotion.reducedDuration)
+
+        for token in [
+            Animation.screen, .panelReveal, .wordEnter, .revealStagger, .selection,
+            .completionRing, .bookmarkBounce, .stepDot, .atmosphere, .toast, .progressBar,
+        ] {
+            XCTAssertEqual(
+                WordlyMotion.resolve(token, reduceMotion: true), reduced,
+                "Every motion token has to collapse to the same short crossfade"
+            )
+            XCTAssertEqual(
+                WordlyMotion.resolve(token, reduceMotion: false), token,
+                "With Reduce Motion off the token must pass through untouched"
+            )
+        }
+    }
+
+    func testReduceMotionRemovesStaggerDelays() {
+        for delay in [
+            WordlyMotion.RevealDelay.definition, WordlyMotion.RevealDelay.example,
+            WordlyMotion.RevealDelay.divider, WordlyMotion.RevealDelay.assessment,
+            WordlyMotion.RevealDelay.footer,
+        ] {
+            XCTAssertGreaterThan(delay, 0, "The staggered sequence needs real delays when motion is allowed")
+            XCTAssertEqual(
+                WordlyMotion.resolve(delay: delay, reduceMotion: true), 0,
+                "Reduce Motion shows the panel at once rather than marching content in"
+            )
+        }
+    }
+
     // MARK: Helpers
 
     /// WCAG 2.1 relative luminance.

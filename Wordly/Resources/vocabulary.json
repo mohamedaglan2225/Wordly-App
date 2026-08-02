@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "words": [
     {
       "id": "ephemeral",
@@ -24,6 +24,17 @@
       "atmosphere": "violet"
     },
     {
+      "id": "candid",
+      "word": "Candid",
+      "phonetic": "/ˈkæn.dɪd/",
+      "partOfSpeech": "adjective",
+      "definition": "Openly honest, even when the honest answer is the awkward one.",
+      "example": "She gave a candid answer instead of the comfortable one.",
+      "category": "Relationships",
+      "level": "beginner",
+      "atmosphere": "warm"
+    },
+    {
       "id": "liminal",
       "word": "Liminal",
       "phonetic": "/ˈlɪm.ɪ.nəl/",
@@ -33,6 +44,17 @@
       "category": "Philosophy",
       "level": "advanced",
       "atmosphere": "graphite"
+    },
+    {
+      "id": "hypothesis",
+      "word": "Hypothesis",
+      "phonetic": "/haɪˈpɒθ.ə.sɪs/",
+      "partOfSpeech": "noun",
+      "definition": "A proposed explanation put forward specifically so that it can be tested.",
+      "example": "Their hypothesis was simple enough to disprove in a single afternoon.",
+      "category": "Science",
+      "level": "beginner",
+      "atmosphere": "cosmic"
     },
     {
       "id": "laconic",
@@ -46,6 +68,17 @@
       "atmosphere": "emerald"
     },
     {
+      "id": "delegate",
+      "word": "Delegate",
+      "phonetic": "/ˈdel.ɪ.ɡeɪt/",
+      "partOfSpeech": "verb",
+      "definition": "To hand a task, along with the authority to finish it, to someone else.",
+      "example": "Learning to delegate freed him to do the work only he could do.",
+      "category": "Business",
+      "level": "beginner",
+      "atmosphere": "amber"
+    },
+    {
       "id": "pellucid",
       "word": "Pellucid",
       "phonetic": "/pəˈluː.sɪd/",
@@ -55,6 +88,17 @@
       "category": "Creativity",
       "level": "advanced",
       "atmosphere": "cosmic"
+    },
+    {
+      "id": "scarcity",
+      "word": "Scarcity",
+      "phonetic": "/ˈskeə.sɪ.ti/",
+      "partOfSpeech": "noun",
+      "definition": "A shortage of something measured against how much of it people want.",
+      "example": "Water scarcity shapes every planning decision in the region.",
+      "category": "Economics",
+      "level": "beginner",
+      "atmosphere": "warm"
     },
     {
       "id": "soliloquy",
@@ -68,6 +112,17 @@
       "atmosphere": "amber"
     },
     {
+      "id": "resilience",
+      "word": "Resilience",
+      "phonetic": "/rɪˈzɪl.i.əns/",
+      "partOfSpeech": "noun",
+      "definition": "The capacity to recover your footing after difficulty.",
+      "example": "Her resilience showed most clearly in the weeks after the setback.",
+      "category": "Psychology",
+      "level": "beginner",
+      "atmosphere": "emerald"
+    },
+    {
       "id": "counterintuitive",
       "word": "Counterintuitive",
       "phonetic": "/ˌkaʊn.tə.rɪnˈtjuː.ɪ.tɪv/",
@@ -77,6 +132,17 @@
       "category": "Science",
       "level": "intermediate",
       "atmosphere": "cosmic"
+    },
+    {
+      "id": "leisure",
+      "word": "Leisure",
+      "phonetic": "/ˈleʒ.ər/",
+      "partOfSpeech": "noun",
+      "definition": "Time that is yours to spend as you like, free of obligation.",
+      "example": "He treats leisure as something to schedule, not something left over.",
+      "category": "Lifestyle",
+      "level": "beginner",
+      "atmosphere": "amber"
     },
     {
       "id": "meticulousness",
@@ -90,6 +156,17 @@
       "atmosphere": "graphite"
     },
     {
+      "id": "improvise",
+      "word": "Improvise",
+      "phonetic": "/ˈɪm.prə.vaɪz/",
+      "partOfSpeech": "verb",
+      "definition": "To make something on the spot, without having prepared it in advance.",
+      "example": "When the projector failed she had to improvise the entire talk.",
+      "category": "Creativity",
+      "level": "beginner",
+      "atmosphere": "warm"
+    },
+    {
       "id": "incomprehensible",
       "word": "Incomprehensible",
       "phonetic": "/ɪnˌkɒm.prɪˈhen.sə.bəl/",
@@ -99,6 +176,182 @@
       "category": "Technology",
       "level": "intermediate",
       "atmosphere": "amber"
+    },
+    {
+      "id": "virtue",
+      "word": "Virtue",
+      "phonetic": "/ˈvɜː.tʃuː/",
+      "partOfSpeech": "noun",
+      "definition": "A quality of moral excellence that someone chooses to practise.",
+      "example": "Patience is the virtue he relies on most when teaching beginners.",
+      "category": "Philosophy",
+      "level": "beginner",
+      "atmosphere": "violet"
+    },
+    {
+      "id": "rapport",
+      "word": "Rapport",
+      "phonetic": "/ræˈpɔːr/",
+      "partOfSpeech": "noun",
+      "definition": "An easy mutual understanding that makes talking feel effortless.",
+      "example": "They built a rapport over three long rehearsals.",
+      "category": "Relationships",
+      "level": "intermediate",
+      "atmosphere": "warm"
+    },
+    {
+      "id": "obsolete",
+      "word": "Obsolete",
+      "phonetic": "/ˈɒb.sə.liːt/",
+      "partOfSpeech": "adjective",
+      "definition": "No longer in use, because something better has taken its place.",
+      "example": "The format became obsolete within a decade of its launch.",
+      "category": "Technology",
+      "level": "beginner",
+      "atmosphere": "graphite"
+    },
+    {
+      "id": "equanimity",
+      "word": "Equanimity",
+      "phonetic": "/ˌek.wəˈnɪm.ɪ.ti/",
+      "partOfSpeech": "noun",
+      "definition": "An even, unhurried calm that holds up under pressure.",
+      "example": "She met the delay with the same equanimity she met everything else.",
+      "category": "Lifestyle",
+      "level": "advanced",
+      "atmosphere": "violet"
+    },
+    {
+      "id": "narrative",
+      "word": "Narrative",
+      "phonetic": "/ˈnær.ə.tɪv/",
+      "partOfSpeech": "noun",
+      "definition": "An account of connected events, told with a particular shape and emphasis.",
+      "example": "The documentary builds its narrative from only three interviews.",
+      "category": "Literature",
+      "level": "beginner",
+      "atmosphere": "amber"
+    },
+    {
+      "id": "incentive",
+      "word": "Incentive",
+      "phonetic": "/ɪnˈsen.tɪv/",
+      "partOfSpeech": "noun",
+      "definition": "Something offered to make one particular choice more attractive than the rest.",
+      "example": "The deposit acted as an incentive to return the packaging.",
+      "category": "Economics",
+      "level": "intermediate",
+      "atmosphere": "emerald"
+    },
+    {
+      "id": "rumination",
+      "word": "Rumination",
+      "phonetic": "/ˌruː.mɪˈneɪ.ʃən/",
+      "partOfSpeech": "noun",
+      "definition": "Turning the same worry over and over without arriving at a resolution.",
+      "example": "Late-night rumination rarely produces the clarity it seems to promise.",
+      "category": "Psychology",
+      "level": "intermediate",
+      "atmosphere": "violet"
+    },
+    {
+      "id": "scalable",
+      "word": "Scalable",
+      "phonetic": "/ˈskeɪ.lə.bəl/",
+      "partOfSpeech": "adjective",
+      "definition": "Able to absorb growth without having to be rebuilt from scratch.",
+      "example": "A scalable design costs more on day one and far less in year three.",
+      "category": "Technology",
+      "level": "intermediate",
+      "atmosphere": "cosmic"
+    },
+    {
+      "id": "whimsical",
+      "word": "Whimsical",
+      "phonetic": "/ˈwɪm.zɪ.kəl/",
+      "partOfSpeech": "adjective",
+      "definition": "Playfully odd, in a way that seems to follow its own private logic.",
+      "example": "The café's whimsical menu named every sandwich after a planet.",
+      "category": "Creativity",
+      "level": "intermediate",
+      "atmosphere": "warm"
+    },
+    {
+      "id": "pragmatic",
+      "word": "Pragmatic",
+      "phonetic": "/præɡˈmæt.ɪk/",
+      "partOfSpeech": "adjective",
+      "definition": "Guided by what actually works rather than by what the theory prefers.",
+      "example": "A pragmatic compromise shipped the feature two months early.",
+      "category": "Business",
+      "level": "intermediate",
+      "atmosphere": "emerald"
+    },
+    {
+      "id": "mundane",
+      "word": "Mundane",
+      "phonetic": "/mʌnˈdeɪn/",
+      "partOfSpeech": "adjective",
+      "definition": "Ordinary and everyday, with nothing about it to draw attention.",
+      "example": "The most mundane routines turn out to be the hardest ones to change.",
+      "category": "Lifestyle",
+      "level": "intermediate",
+      "atmosphere": "graphite"
+    },
+    {
+      "id": "emergent",
+      "word": "Emergent",
+      "phonetic": "/ɪˈmɜː.dʒənt/",
+      "partOfSpeech": "adjective",
+      "definition": "Arising from how simpler parts interact, rather than from any one of them.",
+      "example": "Traffic jams are an emergent effect of thousands of separate small decisions.",
+      "category": "Science",
+      "level": "advanced",
+      "atmosphere": "graphite"
+    },
+    {
+      "id": "acumen",
+      "word": "Acumen",
+      "phonetic": "/ˈæk.jʊ.mən/",
+      "partOfSpeech": "noun",
+      "definition": "Sharp practical judgement within a particular field.",
+      "example": "Her commercial acumen turned a weekend hobby into a working business.",
+      "category": "Business",
+      "level": "advanced",
+      "atmosphere": "amber"
+    },
+    {
+      "id": "reciprocity",
+      "word": "Reciprocity",
+      "phonetic": "/ˌres.ɪˈprɒs.ɪ.ti/",
+      "partOfSpeech": "noun",
+      "definition": "The practice of returning in kind what has been given to you.",
+      "example": "Lasting friendships rest on quiet reciprocity rather than on tallies.",
+      "category": "Relationships",
+      "level": "advanced",
+      "atmosphere": "emerald"
+    },
+    {
+      "id": "ubiquitous",
+      "word": "Ubiquitous",
+      "phonetic": "/juːˈbɪk.wɪ.təs/",
+      "partOfSpeech": "adjective",
+      "definition": "Present everywhere at once, to the point of going unnoticed.",
+      "example": "Screens are so ubiquitous now that their absence feels staged.",
+      "category": "Technology",
+      "level": "advanced",
+      "atmosphere": "cosmic"
+    },
+    {
+      "id": "arbitrage",
+      "word": "Arbitrage",
+      "phonetic": "/ˈɑː.bɪ.trɑːʒ/",
+      "partOfSpeech": "noun",
+      "definition": "Profiting from the same thing being priced differently in two places.",
+      "example": "The whole strategy was arbitrage between two sleepy regional markets.",
+      "category": "Economics",
+      "level": "advanced",
+      "atmosphere": "graphite"
     }
   ]
 }

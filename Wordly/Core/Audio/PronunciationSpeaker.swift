@@ -8,6 +8,11 @@ import OSLog
 /// Entirely on-device — there is no pronunciation API call anywhere in the app.
 /// Requests while speech is already in flight are coalesced rather than queued,
 /// so rapid taps cannot stack up a backlog of utterances.
+///
+/// The audio session is activated only for the duration of an utterance and
+/// deactivated as soon as it ends, is cancelled, or the app leaves the
+/// foreground. Holding `.duckOthers` open for the process lifetime would leave
+/// the user's music quiet long after Wordly stopped talking.
 @Observable
 final class PronunciationSpeaker {
 
@@ -16,12 +21,12 @@ final class PronunciationSpeaker {
 
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private let delegateProxy = SpeechDelegateProxy()
-    @ObservationIgnored private let logger = Logger(subsystem: "com.wordly.app", category: "Pronunciation")
-    @ObservationIgnored private var hasConfiguredSession = false
+    @ObservationIgnored private let logger = Logger(subsystem: WordlyLog.subsystem, category: "Pronunciation")
+    @ObservationIgnored private var isSessionActive = false
 
     init() {
         delegateProxy.onFinish = { [weak self] in
-            self?.speakingWordID = nil
+            self?.handleSpeechEnded()
         }
         synthesizer.delegate = delegateProxy
     }
@@ -30,12 +35,16 @@ final class PronunciationSpeaker {
         speakingWordID == wordID
     }
 
+    /// Whether the shared audio session is currently held. Exposed so tests can
+    /// assert the session is not left open after speech ends.
+    var holdsAudioSession: Bool { isSessionActive }
+
     /// Speaks `word`. A repeat request for the word already being spoken is
     /// ignored; a request for a different word replaces the current utterance.
     func speak(_ word: String, wordID: String) {
         guard speakingWordID != wordID else { return }
 
-        configureAudioSessionIfNeeded()
+        activateSession()
         synthesizer.stopSpeaking(at: .immediate)
 
         let utterance = AVSpeechUtterance(string: word)
@@ -50,14 +59,25 @@ final class PronunciationSpeaker {
         synthesizer.speak(utterance)
     }
 
-    /// Stops any in-flight speech — called when the user swipes to a new word.
+    /// Stops any in-flight speech — called when the user swipes to a new word
+    /// or the app leaves the foreground. Safe to call when nothing is playing.
     func stop() {
-        guard speakingWordID != nil else { return }
-        synthesizer.stopSpeaking(at: .immediate)
+        guard speakingWordID != nil || isSessionActive else { return }
         speakingWordID = nil
+        synthesizer.stopSpeaking(at: .immediate)
+        deactivateSession()
     }
 
     // MARK: Private
+
+    /// Called by the synthesizer delegate on both finish and cancel.
+    ///
+    /// `stopSpeaking(at:)` also reports a cancel, so this can arrive after
+    /// ``stop()`` has already tidied up. Both paths are idempotent.
+    private func handleSpeechEnded() {
+        speakingWordID = nil
+        deactivateSession()
+    }
 
     /// Picks an English voice, preferring the user's own locale when it is an
     /// English one. Returns `nil` if nothing matches, which makes
@@ -71,18 +91,36 @@ final class PronunciationSpeaker {
             ?? AVSpeechSynthesisVoice.speechVoices().first { $0.language.hasPrefix("en") }
     }
 
-    private func configureAudioSessionIfNeeded() {
+    private func activateSession() {
         #if os(iOS)
-        guard !hasConfiguredSession else { return }
+        guard !isSessionActive else { return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
             try session.setActive(true, options: [])
-            hasConfiguredSession = true
+            isSessionActive = true
         } catch {
             // Non-fatal: speech still plays with the default session.
-            logger.warning("Audio session setup failed: \(error.localizedDescription, privacy: .public)")
+            logger.warning("Audio session activation failed: \(error.localizedDescription, privacy: .public)")
         }
+        #endif
+    }
+
+    private func deactivateSession() {
+        #if os(iOS)
+        guard isSessionActive else { return }
+        // Cleared first so a failed deactivation cannot strand the flag on.
+        isSessionActive = false
+        do {
+            try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        } catch {
+            // Deactivating while the engine is still winding down is common and
+            // harmless — the session ends either way. Logged at debug so a
+            // routine race does not read as a fault.
+            logger.debug("Audio session deactivation returned: \(error.localizedDescription, privacy: .public)")
+        }
+        #else
+        isSessionActive = false
         #endif
     }
 }

@@ -13,11 +13,13 @@ enum WordlySpacing {
     /// Standard horizontal screen gutter.
     static let screenGutter: CGFloat = 24
 
-    /// Height reserved for the floating vocabulary-feed header.
+    /// First-frame estimate of the floating vocabulary-feed header's height.
     ///
     /// The header is drawn over the pages rather than insetting the scroll
-    /// view, so each page reserves this much room at its top.
-    static let feedHeaderHeight: CGFloat = 64
+    /// view, so each page has to reserve room for it. The real height is
+    /// measured at runtime — this value is only what the first layout pass uses
+    /// before that measurement arrives.
+    static let feedHeaderEstimate: CGFloat = 80
 }
 
 /// Corner radius tokens.

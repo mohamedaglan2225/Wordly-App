@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The dark canvas plus a single radial glow tinted by the active atmosphere.
 ///
-/// Deliberately cheap: one solid fill, one radial gradient and one soft blurred
+/// Kept cheap: one solid fill, one radial gradient and one soft blurred
 /// ellipse. It crossfades between words instead of running a continuous effect.
 struct AtmosphereBackground: View {
     let theme: AtmosphereTheme

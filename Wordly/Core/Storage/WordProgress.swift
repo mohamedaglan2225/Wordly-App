@@ -9,7 +9,7 @@ enum LearningStatus: String, Codable, CaseIterable, Sendable {
     case knewIt
     /// The user marked "Still learning".
     case stillLearning
-    /// The user marked "Save for later".
+    /// The user marked "Save for review".
     case savedForLater
 
     var accessibilityDescription: String {
@@ -17,9 +17,21 @@ enum LearningStatus: String, Codable, CaseIterable, Sendable {
         case .unknown: "Not yet assessed"
         case .knewIt: "Marked as known"
         case .stillLearning: "Marked as still learning"
-        case .savedForLater: "Saved for later"
+        case .savedForLater: "Saved for review"
         }
     }
+}
+
+/// Value-type view of a persisted ``WordProgress``, so SwiftUI never holds a
+/// SwiftData model object.
+struct ProgressSnapshot: Equatable, Sendable {
+    var status: LearningStatus
+    var isSaved: Bool
+    /// When the record was last written. ``FeedRanker`` uses it to put the
+    /// least recently seen review word first.
+    var updatedAt: Date
+
+    static let empty = ProgressSnapshot(status: .unknown, isSaved: false, updatedAt: .distantPast)
 }
 
 /// Per-word learning progress, persisted with SwiftData.

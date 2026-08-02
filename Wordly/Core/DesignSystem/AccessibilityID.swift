@@ -10,7 +10,6 @@ enum AccessibilityID {
     static let onboardingSkipInterests = "onboarding.interests.continueWithout"
     static let onboardingBack = "onboarding.back"
     static let startLearning = "onboarding.completion.startLearning"
-    static func goalCard(_ id: String) -> String { "onboarding.goal.\(id)" }
     static func levelCard(_ id: String) -> String { "onboarding.level.\(id)" }
     static func interestChip(_ id: String) -> String { "onboarding.interest.\(id)" }
 

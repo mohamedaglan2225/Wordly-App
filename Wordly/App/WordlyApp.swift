@@ -8,7 +8,6 @@ struct WordlyApp: App {
         WindowGroup {
             RootView()
                 .environment(dependencies)
-                .environment(\.haptics, dependencies.haptics)
                 .preferredColorScheme(.dark)
                 .tint(WordlyColor.accent)
         }

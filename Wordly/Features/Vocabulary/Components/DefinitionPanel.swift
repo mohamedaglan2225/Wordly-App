@@ -27,10 +27,10 @@ struct DefinitionPanel: View {
 
     /// The panel is as tall as its content, up to `maxHeight`.
     ///
-    /// A `ScrollView` accepts any height it is offered, so it cannot ask a
-    /// stack for the room it needs. Measuring the content and setting the
-    /// height explicitly is what stops a flexible sibling — the word zone —
-    /// from squeezing the footer off a small screen.
+    /// A `ScrollView` accepts any height it is offered, so it cannot ask for
+    /// the room it needs. Measuring the content and setting the height
+    /// explicitly stops the flexible word zone above from squeezing the footer
+    /// off a small screen.
     private var resolvedHeight: CGFloat? {
         guard contentHeight > 0 else { return nil }
         return min(contentHeight + Self.chromeHeight, maxHeight)
@@ -181,7 +181,7 @@ struct DefinitionPanel: View {
         .accessibilityIdentifier(AccessibilityID.stillLearningButton)
 
         AssessmentButton(
-            title: "Save for later",
+            title: "Save for review",
             systemImage: "bookmark",
             tint: WordlyColor.accent,
             isActive: status == .savedForLater

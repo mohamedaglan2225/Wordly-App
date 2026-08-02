@@ -13,9 +13,19 @@ struct VocabularyFeedView: View {
 
     @State private var viewModel: VocabularyViewModel?
 
-    /// The space each page reserves for the floating header. It scales with
-    /// Dynamic Type so the header never overlaps the word at large sizes.
-    @ScaledMetric(relativeTo: .headline) private var headerHeight = WordlySpacing.feedHeaderHeight
+    /// Starting estimate for the space each page reserves for the floating
+    /// header, used only until the header reports its real height. Scales with
+    /// Dynamic Type so the estimate stays close at every text size.
+    @ScaledMetric(relativeTo: .headline) private var estimatedHeaderHeight = WordlySpacing.feedHeaderEstimate
+
+    /// The header's measured height. Preferred over the estimate as soon as it
+    /// arrives, so large Dynamic Type sizes can never let the header overlap
+    /// the word beneath it.
+    @State private var measuredHeaderHeight: CGFloat?
+
+    private var reservedHeaderHeight: CGFloat {
+        measuredHeaderHeight ?? estimatedHeaderHeight
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -95,7 +105,7 @@ struct VocabularyFeedView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(viewModel.words) { word in
                         page(for: word, viewModel: viewModel)
-                            .padding(.top, proxy.safeAreaInsets.top + headerHeight)
+                            .padding(.top, proxy.safeAreaInsets.top + reservedHeaderHeight)
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .id(word.id)
                     }
@@ -150,17 +160,35 @@ struct VocabularyFeedView: View {
                         viewModel.toggleSaved(id)
                     }
                 )
+                // Each page reserves the header's real height. A fixed reserve
+                // overlaps the word at large text sizes.
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: HeaderHeightKey.self, value: proxy.size.height)
+                    }
+                )
             }
+        }
+        .onPreferenceChange(HeaderHeightKey.self) { height in
+            // Nothing downstream feeds back into the header's own height, so
+            // this settles in a single pass. The tolerance stops sub-pixel
+            // churn from re-laying out the whole feed.
+            guard height > 0, abs(height - (measuredHeaderHeight ?? 0)) > 0.5 else { return }
+            measuredHeaderHeight = height
         }
     }
 
     /// The toast sits directly below the header — never over "Do you know this
     /// word?" or the reveal button — and never takes touches.
+    ///
+    /// Also announced to VoiceOver: the toast cannot be focused, so a save —
+    /// or a failed save — would otherwise go unheard.
     private func toastOverlay(_ viewModel: VocabularyViewModel) -> some View {
         Group {
-            if let message = viewModel.toast.message {
-                ToastView(message: message)
-                    .padding(.top, headerHeight + WordlySpacing.xs)
+            if let toast = viewModel.toast.toast {
+                ToastView(toast: toast)
+                    .padding(.top, reservedHeaderHeight + WordlySpacing.xs)
+                    .padding(.horizontal, WordlySpacing.screenGutter)
                     .transition(
                         reduceMotion
                             ? .opacity
@@ -168,8 +196,21 @@ struct VocabularyFeedView: View {
                     )
             }
         }
-        .animation(WordlyMotion.resolve(.toast, reduceMotion: reduceMotion), value: viewModel.toast.message)
+        .animation(WordlyMotion.resolve(.toast, reduceMotion: reduceMotion), value: viewModel.toast.toast)
         .allowsHitTesting(false)
+        .onChange(of: viewModel.toast.toast) { _, newValue in
+            guard let newValue else { return }
+            AccessibilityNotification.Announcement(newValue.message).post()
+        }
+    }
+}
+
+/// Reports the floating header's rendered height back to the feed.
+private struct HeaderHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

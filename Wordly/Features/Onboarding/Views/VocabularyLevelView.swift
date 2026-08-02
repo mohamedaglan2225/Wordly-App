@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// Step 2 — self-reported level. Exactly one selection, required.
+/// Step 1 — self-reported level. Exactly one selection, required.
+///
+/// The choice is real: ``FeedRanker`` leads with words at this level.
 struct VocabularyLevelView: View {
     @Bindable var viewModel: OnboardingViewModel
 
     var body: some View {
         OnboardingScaffold(
-            stepIndex: 1,
-            totalSteps: 3,
+            stepIndex: 0,
+            totalSteps: OnboardingStep.questionCount,
             title: "What's your level?",
             subtitle: "No tests — just pick what feels right.",
             onBack: viewModel.goBack

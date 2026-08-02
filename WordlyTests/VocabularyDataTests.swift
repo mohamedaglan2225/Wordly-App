@@ -4,6 +4,13 @@ import XCTest
 /// Covers the bundled dataset and the repository that reads it.
 final class VocabularyDataTests: XCTestCase {
 
+    /// The floor the feed is designed around.
+    private static let minimumWordCount = 30
+
+    private func bundledWords() async throws -> [VocabularyWord] {
+        try await LocalVocabularyRepository(bundle: .hostApp).loadWords()
+    }
+
     // MARK: Bundled JSON
 
     func testBundledVocabularyDecodesIntoWords() throws {
@@ -15,23 +22,26 @@ final class VocabularyDataTests: XCTestCase {
 
         let file = try JSONDecoder().decode(VocabularyFile.self, from: Data(contentsOf: url))
 
-        XCTAssertEqual(file.version, 1)
-        XCTAssertGreaterThanOrEqual(file.words.count, 6, "The design calls for at least six words")
+        XCTAssertEqual(file.version, 2)
+        XCTAssertGreaterThanOrEqual(
+            file.words.count, Self.minimumWordCount,
+            "The feed needs at least \(Self.minimumWordCount) words for personalization to mean anything"
+        )
     }
 
     func testBundledVocabularyContainsTheWordsFromTheDesign() async throws {
-        let words = try await LocalVocabularyRepository(bundle: .hostApp).loadWords()
-        let names = Set(words.map(\.word))
+        let names = Set(try await bundledWords().map(\.word))
 
-        for expected in ["Ephemeral", "Sonder", "Liminal", "Laconic", "Pellucid"] {
+        for expected in ["Ephemeral", "Sonder", "Liminal", "Laconic", "Pellucid", "Soliloquy"] {
             XCTAssertTrue(names.contains(expected), "Expected the design's word '\(expected)'")
         }
     }
 
     func testBundledVocabularyHasUniqueIdentifiersAndCompleteFields() async throws {
-        let words = try await LocalVocabularyRepository(bundle: .hostApp).loadWords()
+        let words = try await bundledWords()
 
         XCTAssertEqual(Set(words.map(\.id)).count, words.count, "Word identifiers must be unique")
+        XCTAssertEqual(Set(words.map { $0.word.lowercased() }).count, words.count, "No word should appear twice")
 
         for word in words {
             XCTAssertFalse(word.word.isEmpty, "\(word.id) has no word")
@@ -40,6 +50,8 @@ final class VocabularyDataTests: XCTestCase {
             XCTAssertFalse(word.definition.isEmpty, "\(word.id) has no definition")
             XCTAssertFalse(word.example.isEmpty, "\(word.id) has no example")
             XCTAssertFalse(word.category.isEmpty, "\(word.id) has no category")
+
+            XCTAssertTrue(word.phonetic.hasPrefix("/") && word.phonetic.hasSuffix("/"), "\(word.id)'s phonetic is not slash-delimited")
             XCTAssertTrue(
                 word.example.localizedCaseInsensitiveContains(word.word.prefix(5)),
                 "\(word.id)'s example sentence should actually use the word"
@@ -47,10 +59,99 @@ final class VocabularyDataTests: XCTestCase {
         }
     }
 
+    // MARK: Coverage — what personalization depends on
+
+    func testEveryLevelIsRepresented() async throws {
+        let words = try await bundledWords()
+
+        for level in VocabularyLevel.allCases {
+            let count = words.count { $0.level == level }
+            XCTAssertGreaterThanOrEqual(
+                count, 3,
+                "\(level.title) needs real coverage — the onboarding offers it as a choice"
+            )
+        }
+    }
+
+    func testEveryOnboardingInterestHasVocabularyCoverage() async throws {
+        let words = try await bundledWords()
+
+        for interest in Interest.allCases {
+            let matching = words.filter { interest.matches(category: $0.category) }
+            XCTAssertFalse(
+                matching.isEmpty,
+                "'\(interest.title)' is offered during onboarding but no word carries that category"
+            )
+        }
+    }
+
+    func testEveryInterestIsCoveredAtEveryLevel() async throws {
+        let words = try await bundledWords()
+
+        for interest in Interest.allCases {
+            let matching = words.filter { interest.matches(category: $0.category) }
+            for level in VocabularyLevel.allCases {
+                XCTAssertTrue(
+                    matching.contains { $0.level == level },
+                    "'\(interest.title)' has no \(level.rawValue) word, so that combination cannot be honoured"
+                )
+            }
+        }
+    }
+
+    func testEveryCategoryInTheDataSetIsAnOfferedInterest() async throws {
+        let words = try await bundledWords()
+
+        for word in words {
+            XCTAssertTrue(
+                Interest.allCases.contains { $0.matches(category: word.category) },
+                "\(word.id) uses category '\(word.category)', which no onboarding interest can ever match"
+            )
+        }
+    }
+
     func testEveryAtmosphereThemeIsExercisedByTheDataset() async throws {
-        let words = try await LocalVocabularyRepository(bundle: .hostApp).loadWords()
-        let used = Set(words.map(\.atmosphere))
-        XCTAssertGreaterThanOrEqual(used.count, 5, "The theme system should be visibly varied")
+        let used = Set(try await bundledWords().map(\.atmosphere))
+        XCTAssertEqual(used.count, AtmosphereTheme.allCases.count, "Every theme should appear at least once")
+    }
+
+    // MARK: Personalization can never starve the feed
+
+    func testNoCombinationOfOnboardingAnswersCanEmptyTheFeed() async throws {
+        let words = try await bundledWords()
+        let ranker = FeedRanker()
+
+        for level in VocabularyLevel.allCases {
+            for interest in Interest.allCases {
+                let ranked = ranker.rank(
+                    words,
+                    personalization: .init(level: level, interests: [interest]),
+                    review: [:]
+                )
+                XCTAssertEqual(
+                    ranked.count, words.count,
+                    "\(level.rawValue) + \(interest.rawValue) changed the size of the feed"
+                )
+            }
+        }
+    }
+
+    func testTheFirstWordAlwaysMatchesTheChosenLevelAndInterest() async throws {
+        let words = try await bundledWords()
+        let ranker = FeedRanker()
+
+        for level in VocabularyLevel.allCases {
+            for interest in Interest.allCases {
+                let first = try XCTUnwrap(
+                    ranker.rank(words, personalization: .init(level: level, interests: [interest]), review: [:]).first
+                )
+                XCTAssertEqual(first.level, level, "\(level.rawValue) + \(interest.rawValue) did not lead with the chosen level")
+                XCTAssertTrue(
+                    interest.matches(category: first.category),
+                    "\(level.rawValue) + \(interest.rawValue) did not lead with the chosen topic"
+                )
+            }
+        }
     }
 
     // MARK: Repository behaviour
@@ -92,7 +193,7 @@ final class VocabularyDataTests: XCTestCase {
     func testUnknownAtmosphereFallsBackInsteadOfFailingTheWholeDecode() throws {
         let json = """
         {
-          "version": 1,
+          "version": 2,
           "words": [{
             "id": "test", "word": "Test", "phonetic": "/tɛst/", "partOfSpeech": "noun",
             "definition": "A definition.", "example": "An example.",

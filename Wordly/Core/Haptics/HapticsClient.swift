@@ -1,32 +1,38 @@
-import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
 
-/// The intentional haptic vocabulary of the app, transcribed from the Figma
-/// haptic table. Keeping it as a closed set is what stops haptics from creeping
-/// into every tap.
+/// The app's haptic events, transcribed from the Figma haptic table.
+/// A closed set keeps feedback intentional.
 enum HapticEvent: Equatable, Sendable {
-    /// Selecting an onboarding goal, level or interest.
+    /// Selecting an onboarding level or interest.
     case selection
+    /// Moving between screens: Get Started, Continue, Back, Start Learning.
+    /// The lightest event: it follows a selection tap, so it stays under it.
+    case navigation
     /// Revealing a definition.
     case reveal
     /// A new word settling into place.
     case pageSettled
     /// Marking a word as known.
     case assessment
-    /// Confirming a save / bookmark.
+    /// Confirming a save for review.
     case saveConfirmed
-    /// Removing a bookmark — deliberately lighter than saving.
+    /// Removing a word from review. Lighter than saving.
     case saveRemoved
+    /// A write that did not reach the store.
+    case failure
     /// Finishing onboarding.
     case onboardingComplete
 }
 
 /// A tiny dependency-injected haptics façade.
 ///
-/// Closure-based rather than protocol-based so tests and previews can swap in
-/// ``noop`` (or a recording double) without a class hierarchy.
+/// Closure-based so tests and previews can swap in ``noop`` (or a recording
+/// double) without a class hierarchy.
+///
+/// Owned by the view models; views do not fire haptics directly, so a control
+/// and its action cannot both fire.
 struct HapticsClient {
     /// Plays the feedback associated with an event.
     var play: (HapticEvent) -> Void
@@ -66,10 +72,9 @@ private final class HapticEngine {
     func prepare(_ event: HapticEvent) {
         switch event {
         case .selection, .reveal: soft.prepare()
-        case .pageSettled: light.prepare()
+        case .pageSettled, .navigation, .saveRemoved: light.prepare()
         case .assessment: medium.prepare()
-        case .saveConfirmed, .onboardingComplete: notification.prepare()
-        case .saveRemoved: light.prepare()
+        case .saveConfirmed, .onboardingComplete, .failure: notification.prepare()
         }
     }
 
@@ -77,6 +82,8 @@ private final class HapticEngine {
         switch event {
         case .selection:
             soft.impactOccurred()
+        case .navigation:
+            light.impactOccurred(intensity: 0.55)
         case .reveal:
             soft.impactOccurred(intensity: 0.7)
         case .pageSettled:
@@ -87,6 +94,8 @@ private final class HapticEngine {
             notification.notificationOccurred(.success)
         case .saveRemoved:
             light.impactOccurred(intensity: 0.6)
+        case .failure:
+            notification.notificationOccurred(.error)
         case .onboardingComplete:
             notification.notificationOccurred(.success)
         }
@@ -97,16 +106,3 @@ extension HapticsClient {
     static let live = HapticsClient.noop
 }
 #endif
-
-// MARK: - Environment
-
-private struct HapticsClientKey: EnvironmentKey {
-    static let defaultValue: HapticsClient = .live
-}
-
-extension EnvironmentValues {
-    var haptics: HapticsClient {
-        get { self[HapticsClientKey.self] }
-        set { self[HapticsClientKey.self] = newValue }
-    }
-}

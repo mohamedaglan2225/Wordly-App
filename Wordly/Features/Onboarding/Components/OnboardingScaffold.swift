@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shared chrome for the three question screens: back button, step dots,
+/// Shared chrome for the onboarding question screens: back button, step dots,
 /// heading block, scrollable content and a footer action.
 struct OnboardingScaffold<Content: View, Footer: View>: View {
     let stepIndex: Int
@@ -15,50 +15,75 @@ struct OnboardingScaffold<Content: View, Footer: View>: View {
     /// explicit scaled metric to track Dynamic Type alongside the body copy.
     @ScaledMetric(relativeTo: .title) private var titleSize = WordlyTypography.DisplaySize.heading
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                BackButton(action: onBack)
-                Spacer()
-                StepDotsIndicator(total: totalSteps, current: stepIndex)
-                Spacer()
-                // Balances the back button so the dots stay centred.
-                Color.clear.frame(width: 44, height: 44)
-            }
-            .padding(.bottom, WordlySpacing.xl)
+            navigationRow
 
-            // The heading scrolls with the options rather than sitting above
-            // them: at accessibility text sizes a fixed heading block would
-            // leave no room for the choices themselves.
-            ScrollView {
-                VStack(alignment: .leading, spacing: WordlySpacing.xl) {
-                    VStack(alignment: .leading, spacing: WordlySpacing.xxs + 2) {
-                        Text(title)
-                            .font(WordlyTypography.display(titleSize))
-                            .foregroundStyle(WordlyColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        Text(subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(WordlyColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+            if dynamicTypeSize.isAccessibilitySize {
+                // One scrolling column. A pinned footer works at normal sizes,
+                // but at accessibility sizes the action can grow to three lines
+                // and leave the options themselves a sliver of the screen to
+                // live in — so the footer scrolls with the content instead.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: WordlySpacing.xl) {
+                        headingBlock
+                        content()
+                        footer()
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-
-                    content()
+                    .padding(.bottom, WordlySpacing.md)
                 }
-                .padding(.bottom, WordlySpacing.md)
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                // Heading scrolls with the options so it does not take room
+                // from them.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: WordlySpacing.xl) {
+                        headingBlock
+                        content()
+                    }
+                    .padding(.bottom, WordlySpacing.md)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
 
-            footer()
-                .padding(.top, WordlySpacing.md)
+                footer()
+                    .padding(.top, WordlySpacing.md)
+            }
         }
         .padding(.horizontal, WordlySpacing.screenGutter)
         .padding(.top, WordlySpacing.md)
         .padding(.bottom, WordlySpacing.xl)
+    }
+
+    private var navigationRow: some View {
+        HStack {
+            BackButton(action: onBack)
+            Spacer()
+            StepDotsIndicator(total: totalSteps, current: stepIndex)
+            Spacer()
+            // Balances the back button so the dots stay centred.
+            Color.clear.frame(width: 44, height: 44)
+        }
+        .padding(.bottom, WordlySpacing.xl)
+    }
+
+    private var headingBlock: some View {
+        VStack(alignment: .leading, spacing: WordlySpacing.xxs + 2) {
+            Text(title)
+                .font(WordlyTypography.display(titleSize))
+                .foregroundStyle(WordlyColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(WordlyColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

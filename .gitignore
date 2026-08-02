@@ -1,0 +1,51 @@
+# macOS
+.DS_Store
+
+# Xcode — build products and intermediates
+build/
+DerivedData/
+*.o
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Xcode — per-user state
+#
+# Shared schemes live in xcshareddata and are deliberately tracked; everything
+# else under xcuserdata is local editor state (open tabs, breakpoints, window
+# geometry) that changes on every launch and means nothing to anyone else.
+xcuserdata/
+*.xcuserstate
+*.xcuserdatad
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.perspectivev3
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+
+# Test output
+*.xcresult/
+*.xcresult
+
+# Swift Package Manager
+.swiftpm/
+.build/
+Packages/
+Package.resolved
+
+# CocoaPods / Carthage — not used here, ignored so an accidental run stays out
+Pods/
+Carthage/Build/
+
+# Playgrounds
+timeline.xctimeline
+playground.xcworkspace
+
+# Local tooling scratch
+*.log

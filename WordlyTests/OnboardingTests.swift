@@ -1,7 +1,8 @@
 import XCTest
 @testable import Wordly
 
-/// Covers onboarding selection rules, navigation and persistence.
+/// Covers onboarding selection rules, navigation, and the persistence of both
+/// the answers and the user's place in the flow.
 final class OnboardingTests: XCTestCase {
 
     private var defaults: UserDefaults!
@@ -19,25 +20,6 @@ final class OnboardingTests: XCTestCase {
 
     private func makeViewModel() -> OnboardingViewModel {
         OnboardingViewModel(preferences: UserPreferences(defaults: defaults), haptics: .noop)
-    }
-
-    // MARK: Goals — multiple selection
-
-    func testGoalsSupportMultipleSelectionAndToggleOff() {
-        let viewModel = makeViewModel()
-        XCTAssertFalse(viewModel.canContinueFromGoals, "Continue is disabled until a goal is chosen")
-
-        viewModel.toggleGoal(.career)
-        viewModel.toggleGoal(.readingWriting)
-        XCTAssertEqual(viewModel.selectedGoals, [.career, .readingWriting])
-        XCTAssertTrue(viewModel.canContinueFromGoals)
-
-        viewModel.toggleGoal(.career)
-        XCTAssertEqual(viewModel.selectedGoals, [.readingWriting])
-
-        viewModel.toggleGoal(.readingWriting)
-        XCTAssertTrue(viewModel.selectedGoals.isEmpty)
-        XCTAssertFalse(viewModel.canContinueFromGoals, "Continue disables again once nothing is selected")
     }
 
     // MARK: Level — single selection
@@ -69,6 +51,15 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(viewModel.selectedInterests, [.philosophy])
     }
 
+    func testEveryInterestMapsOntoAVocabularyCategory() {
+        for interest in Interest.allCases {
+            XCTAssertTrue(
+                interest.matches(category: interest.category),
+                "\(interest) must round-trip through its category name"
+            )
+        }
+    }
+
     // MARK: Navigation
 
     func testFlowAdvancesAndRewindsWithoutRunningOffEitherEnd() {
@@ -78,7 +69,7 @@ final class OnboardingTests: XCTestCase {
         viewModel.goBack()
         XCTAssertEqual(viewModel.step, .welcome, "Welcome is the first step; back is a no-op")
 
-        for expected in [OnboardingStep.goals, .level, .interests, .completion] {
+        for expected in [OnboardingStep.level, .interests, .completion] {
             viewModel.advance()
             XCTAssertEqual(viewModel.step, expected)
         }
@@ -91,29 +82,32 @@ final class OnboardingTests: XCTestCase {
         XCTAssertFalse(viewModel.isMovingForward, "Direction drives the screen transition edge")
     }
 
+    func testTheFlowHasExactlyTwoQuestionSteps() {
+        XCTAssertEqual(OnboardingStep.questionCount, 2)
+        XCTAssertEqual(OnboardingStep.level.progressDotIndex, 0)
+        XCTAssertEqual(OnboardingStep.interests.progressDotIndex, 1)
+        XCTAssertNil(OnboardingStep.welcome.progressDotIndex)
+        XCTAssertNil(OnboardingStep.completion.progressDotIndex)
+    }
+
     func testSelectionsSurviveNavigatingBackwards() {
         let viewModel = makeViewModel()
 
-        viewModel.advance()
-        viewModel.toggleGoal(.personalDevelopment)
         viewModel.advance()
         viewModel.selectLevel(.intermediate)
         viewModel.advance()
         viewModel.toggleInterest(.science)
 
         viewModel.goBack()
-        viewModel.goBack()
 
-        XCTAssertEqual(viewModel.selectedGoals, [.personalDevelopment])
         XCTAssertEqual(viewModel.selectedLevel, .intermediate)
         XCTAssertEqual(viewModel.selectedInterests, [.science])
     }
 
-    // MARK: Persistence
+    // MARK: Persistence — answers
 
     func testFinishingOnboardingPersistsAcrossAFreshPreferencesInstance() {
         let viewModel = makeViewModel()
-        viewModel.toggleGoal(.career)
         viewModel.selectLevel(.advanced)
         viewModel.toggleInterest(.business)
         viewModel.finish()
@@ -121,7 +115,6 @@ final class OnboardingTests: XCTestCase {
         // A new instance stands in for the next app launch.
         let relaunched = UserPreferences(defaults: defaults)
         XCTAssertTrue(relaunched.hasCompletedOnboarding)
-        XCTAssertEqual(relaunched.selectedGoals, [.career])
         XCTAssertEqual(relaunched.selectedLevel, .advanced)
         XCTAssertEqual(relaunched.selectedInterests, [.business])
     }
@@ -130,6 +123,64 @@ final class OnboardingTests: XCTestCase {
         XCTAssertFalse(UserPreferences(defaults: defaults).hasCompletedOnboarding)
     }
 
+    // MARK: Persistence — current step
+
+    func testAFirstInstallStartsAtWelcome() {
+        XCTAssertEqual(makeViewModel().step, .welcome)
+    }
+
+    func testQuittingOnTheLevelStepResumesThere() {
+        let viewModel = makeViewModel()
+        viewModel.advance()
+        XCTAssertEqual(viewModel.step, .level)
+
+        // A new view model over the same defaults stands in for a relaunch.
+        XCTAssertEqual(makeViewModel().step, .level, "Force-quitting mid-flow must not restart onboarding")
+    }
+
+    func testQuittingOnTheInterestsStepResumesThereWithSelectionsIntact() {
+        let viewModel = makeViewModel()
+        viewModel.advance()
+        viewModel.selectLevel(.beginner)
+        viewModel.advance()
+        viewModel.toggleInterest(.lifestyle)
+        XCTAssertEqual(viewModel.step, .interests)
+
+        let relaunched = makeViewModel()
+        XCTAssertEqual(relaunched.step, .interests)
+        XCTAssertEqual(relaunched.selectedLevel, .beginner)
+        XCTAssertEqual(relaunched.selectedInterests, [.lifestyle])
+    }
+
+    func testSteppingBackwardsIsAlsoPersisted() {
+        let viewModel = makeViewModel()
+        viewModel.advance()
+        viewModel.advance()
+        viewModel.goBack()
+
+        XCTAssertEqual(makeViewModel().step, .level)
+    }
+
+    func testAnUnrecognisedStoredStepFallsBackToWelcome() {
+        // An unrecognised stored step must fall back, not resume onto a screen
+        // that does not exist.
+        defaults.set("goals", forKey: "onboarding.step")
+        XCTAssertEqual(makeViewModel().step, .welcome)
+
+        defaults.set("not-a-step-at-all", forKey: "onboarding.step")
+        XCTAssertEqual(makeViewModel().step, .welcome)
+    }
+
+    func testFinishingClearsTheStoredStep() {
+        let viewModel = makeViewModel()
+        viewModel.advance()
+        viewModel.finish()
+
+        XCTAssertNil(UserPreferences(defaults: defaults).onboardingStep)
+    }
+
+    // MARK: Reset
+
     func testResetClearsEveryStoredPreference() {
         let preferences = UserPreferences(defaults: defaults)
         preferences.hasCompletedOnboarding = true
@@ -137,6 +188,7 @@ final class OnboardingTests: XCTestCase {
         preferences.selectedInterests = [.lifestyle]
         preferences.lastViewedWordID = "sonder"
         preferences.hasCompletedSwipeTutorial = true
+        preferences.onboardingStep = .interests
 
         preferences.reset()
 
@@ -145,15 +197,75 @@ final class OnboardingTests: XCTestCase {
         XCTAssertTrue(preferences.selectedInterests.isEmpty)
         XCTAssertNil(preferences.lastViewedWordID)
         XCTAssertFalse(preferences.hasCompletedSwipeTutorial)
+        XCTAssertNil(preferences.onboardingStep)
+    }
+
+    func testResetAlsoClearsTheRetiredGoalsKey() {
+        defaults.set(["career"], forKey: "onboarding.goals")
+
+        UserPreferences(defaults: defaults).reset()
+
+        XCTAssertNil(
+            defaults.array(forKey: "onboarding.goals"),
+            "A key nothing reads any more must not linger in a user's defaults"
+        )
+    }
+
+    // MARK: Observation scope
+
+    /// `withObservationTracking`'s `onChange` is a `@Sendable` closure, so the
+    /// flag it sets has to be reference-typed and outside actor isolation.
+    /// Both writer and reader run on the test's own thread, so the unchecked
+    /// conformance is sound here.
+    private nonisolated final class InvalidationFlag: @unchecked Sendable {
+        var didFire = false
+    }
+
+    func testUpdatingTheLastViewedWordDoesNotInvalidateOnboardingReaders() {
+        let preferences = UserPreferences(defaults: defaults)
+        let flag = InvalidationFlag()
+
+        withObservationTracking {
+            _ = preferences.hasCompletedOnboarding
+        } onChange: {
+            flag.didFire = true
+        }
+
+        // This write happens on every single swipe of the feed.
+        preferences.lastViewedWordID = "sonder"
+
+        XCTAssertFalse(
+            flag.didFire,
+            "Per-swipe writes must not invalidate views that only read onboarding state"
+        )
+    }
+
+    func testWritingAPreferenceStillInvalidatesItsOwnReaders() {
+        let preferences = UserPreferences(defaults: defaults)
+        let flag = InvalidationFlag()
+
+        withObservationTracking {
+            _ = preferences.hasCompletedOnboarding
+        } onChange: {
+            flag.didFire = true
+        }
+
+        preferences.hasCompletedOnboarding = true
+
+        XCTAssertTrue(flag.didFire, "Narrowing observation must not switch it off")
     }
 
     // MARK: Summary copy
 
-    func testPersonalizationSummaryReflectsTheChosenLevelAndTopicCount() {
+    func testPersonalizationSummaryDescribesOrderingRatherThanFiltering() {
         let viewModel = makeViewModel()
         viewModel.selectLevel(.advanced)
 
         XCTAssertTrue(viewModel.personalizationSummary.contains("advanced"))
+        XCTAssertTrue(
+            viewModel.personalizationSummary.contains("lead with"),
+            "The copy has to promise ordering, because ordering is what actually happens"
+        )
         XCTAssertTrue(viewModel.personalizationSummary.contains("broad mix"))
 
         viewModel.toggleInterest(.psychology)

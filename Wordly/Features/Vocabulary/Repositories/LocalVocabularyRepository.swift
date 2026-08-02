@@ -8,7 +8,7 @@ import OSLog
 struct LocalVocabularyRepository: VocabularyRepository {
     private let bundle: Bundle
     private let resourceName: String
-    private let logger = Logger(subsystem: "com.wordly.app", category: "VocabularyRepository")
+    private let logger = Logger(subsystem: WordlyLog.subsystem, category: "VocabularyRepository")
 
     init(bundle: Bundle = .main, resourceName: String = "vocabulary") {
         self.bundle = bundle

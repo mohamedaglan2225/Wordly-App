@@ -34,23 +34,20 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["vocabulary.progressLabel"].exists)
     }
 
-    func testContinueIsDisabledUntilAGoalIsSelected() {
+    func testTheFlowGoesStraightFromWelcomeToTheLevelStep() {
         app.launch()
         app.buttons["onboarding.welcome.getStarted"].tapWhenReady()
 
-        let continueButton = app.buttons["onboarding.continue"]
-        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
-        XCTAssertFalse(continueButton.isEnabled, "Continue starts disabled on the goals step")
-
-        app.buttons["onboarding.goal.career"].tapWhenReady()
-        XCTAssertTrue(continueButton.isEnabled)
+        XCTAssertTrue(
+            app.buttons["onboarding.level.intermediate"].waitForExistence(timeout: 5),
+            "Level is the first question now that the goals step has gone"
+        )
+        XCTAssertFalse(app.buttons["onboarding.goal.career"].exists, "The goals step must be gone, not hidden")
     }
 
     func testContinueIsDisabledUntilALevelIsSelected() {
         app.launch()
         app.buttons["onboarding.welcome.getStarted"].tapWhenReady()
-        app.buttons["onboarding.goal.daily"].tapWhenReady()
-        app.buttons["onboarding.continue"].tapWhenReady()
 
         let continueButton = app.buttons["onboarding.continue"]
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
@@ -62,11 +59,7 @@ final class OnboardingUITests: XCTestCase {
 
     func testInterestsOfferASecondaryActionUntilSomethingIsSelected() {
         app.launch()
-        app.buttons["onboarding.welcome.getStarted"].tapWhenReady()
-        app.buttons["onboarding.goal.daily"].tapWhenReady()
-        app.buttons["onboarding.continue"].tapWhenReady()
-        app.buttons["onboarding.level.beginner"].tapWhenReady()
-        app.buttons["onboarding.continue"].tapWhenReady()
+        app.advanceToInterestsStep()
 
         let skip = app.buttons["onboarding.interests.continueWithout"]
         XCTAssertTrue(skip.waitForExistence(timeout: 5), "Skipping is a low-emphasis secondary action")
@@ -81,15 +74,48 @@ final class OnboardingUITests: XCTestCase {
         app.launch()
         app.buttons["onboarding.welcome.getStarted"].tapWhenReady()
 
-        let goal = app.buttons["onboarding.goal.reading"]
-        goal.tapWhenReady()
+        let level = app.buttons["onboarding.level.advanced"]
+        level.tapWhenReady()
         app.buttons["onboarding.continue"].tapWhenReady()
 
         app.buttons["onboarding.back"].tapWhenReady()
 
-        let restoredGoal = app.buttons["onboarding.goal.reading"]
-        XCTAssertTrue(restoredGoal.waitForExistence(timeout: 5))
-        XCTAssertTrue(restoredGoal.isSelected, "Going back must not clear the earlier selection")
+        let restored = app.buttons["onboarding.level.advanced"]
+        XCTAssertTrue(restored.waitForExistence(timeout: 5))
+        XCTAssertTrue(restored.isSelected, "Going back must not clear the earlier selection")
+    }
+
+    // MARK: Relaunching mid-flow
+
+    func testRelaunchingOnTheLevelStepResumesThere() {
+        app.launch()
+        app.advanceToLevelStep()
+        XCTAssertTrue(app.buttons["onboarding.level.beginner"].waitForExistence(timeout: 5))
+
+        let relaunched = app.relaunchPreservingState()
+
+        XCTAssertTrue(
+            relaunched.buttons["onboarding.level.beginner"].waitForExistence(timeout: 10),
+            "Force-quitting on the level step must resume there, not at Welcome"
+        )
+        XCTAssertFalse(relaunched.buttons["onboarding.welcome.getStarted"].exists)
+    }
+
+    func testRelaunchingOnTheInterestsStepResumesThereWithSelectionsIntact() {
+        app.launch()
+        app.advanceToInterestsStep()
+        app.buttons["onboarding.interest.science"].tapWhenReady()
+
+        let relaunched = app.relaunchPreservingState()
+
+        let chip = relaunched.buttons["onboarding.interest.science"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "Force-quitting on the interests step must resume there")
+        XCTAssertTrue(chip.isSelected, "The interest chosen before quitting must still be selected")
+
+        // And the level chosen two screens earlier is still there behind it.
+        relaunched.buttons["onboarding.back"].tapWhenReady()
+        XCTAssertTrue(relaunched.buttons["onboarding.level.beginner"].waitForExistence(timeout: 5))
+        XCTAssertTrue(relaunched.buttons["onboarding.level.beginner"].isSelected)
     }
 
     func testOnboardingIsNotShownAgainAfterRelaunch() {
@@ -97,11 +123,7 @@ final class OnboardingUITests: XCTestCase {
         app.completeOnboarding()
         XCTAssertTrue(app.buttons["vocabulary.reveal"].firstMatch.waitForExistence(timeout: 10))
 
-        // Relaunch without the reset argument so persisted state survives.
-        app.terminate()
-        let relaunched = XCUIApplication()
-        relaunched.launchArguments += ["-WordlyUITesting"]
-        relaunched.launch()
+        let relaunched = app.relaunchPreservingState()
 
         XCTAssertTrue(relaunched.buttons["vocabulary.reveal"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(relaunched.buttons["onboarding.welcome.getStarted"].exists)

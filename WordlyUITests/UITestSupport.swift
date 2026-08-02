@@ -10,9 +10,10 @@ extension XCUIElement {
             return XCTFail("Element \(self) never appeared", file: file, line: line)
         }
 
-        // At large accessibility text sizes an option can start below the
-        // fold; nudge the enclosing scroll view before giving up on it.
-        if !isHittable {
+        // At large accessibility text sizes an option can start well below the
+        // fold — sometimes several screens down — so nudge the enclosing scroll
+        // view more than once before giving up on it.
+        for _ in 0..<4 where !isHittable {
             XCUIApplication().swipeUp()
         }
 
@@ -67,12 +68,31 @@ extension XCUIApplication {
     /// Walks the whole onboarding flow with a representative set of choices.
     func completeOnboarding(file: StaticString = #filePath, line: UInt = #line) {
         buttons["onboarding.welcome.getStarted"].tapWhenReady(file: file, line: line)
-        buttons["onboarding.goal.daily"].tapWhenReady(file: file, line: line)
-        buttons["onboarding.continue"].tapWhenReady(file: file, line: line)
         buttons["onboarding.level.intermediate"].tapWhenReady(file: file, line: line)
         buttons["onboarding.continue"].tapWhenReady(file: file, line: line)
         buttons["onboarding.interest.technology"].tapWhenReady(file: file, line: line)
         buttons["onboarding.continue"].tapWhenReady(file: file, line: line)
         buttons["onboarding.completion.startLearning"].tapWhenReady(file: file, line: line)
+    }
+
+    /// Walks as far as the level step and stops there.
+    func advanceToLevelStep(file: StaticString = #filePath, line: UInt = #line) {
+        buttons["onboarding.welcome.getStarted"].tapWhenReady(file: file, line: line)
+    }
+
+    /// Walks as far as the interests step and stops there.
+    func advanceToInterestsStep(file: StaticString = #filePath, line: UInt = #line) {
+        advanceToLevelStep(file: file, line: line)
+        buttons["onboarding.level.beginner"].tapWhenReady(file: file, line: line)
+        buttons["onboarding.continue"].tapWhenReady(file: file, line: line)
+    }
+
+    /// Relaunches without the reset argument, so persisted state survives.
+    func relaunchPreservingState(extraArguments: [String] = []) -> XCUIApplication {
+        terminate()
+        let relaunched = XCUIApplication()
+        relaunched.launchArguments += ["-WordlyUITesting"] + extraArguments
+        relaunched.launch()
+        return relaunched
     }
 }

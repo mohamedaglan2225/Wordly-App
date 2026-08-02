@@ -23,8 +23,14 @@ struct InterestChip: View {
                 Text(title)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(isSelected ? WordlyColor.onAccent : WordlyColor.textSecondary)
+                    .multilineTextAlignment(.leading)
+                    // At accessibility text sizes a single topic can be wider
+                    // than the screen; wrapping keeps the chip on-screen and
+                    // tappable rather than running off the trailing edge.
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, WordlySpacing.md)
+            .padding(.vertical, WordlySpacing.xxs)
             .frame(minHeight: 44)
             .background(
                 Capsule().fill(isSelected ? WordlyColor.accentStrong : WordlyColor.surfaceRaised)
